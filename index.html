@@ -38,9 +38,12 @@
   .title { flex: 1; cursor: pointer; }
   .title strong { font-weight: 600; }
   .tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
-  button.copy { flex: 0 0 auto; font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; min-width: 92px; }
-  button.copy.done { background: var(--ok); }
+  .btns { flex: 0 0 auto; display: flex; gap: 6px; }
+  button.copy { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; min-width: 112px; }
+  button.copy.prompt { background: transparent; color: var(--accent); }
+  button.copy.done { background: var(--ok); border-color: var(--ok); color: #fff; }
   button.copy:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  @media (max-width: 560px) { .row { flex-wrap: wrap; } .btns { width: 100%; } .btns button { flex: 1; } }
   .detail { display: none; border-top: 1px solid var(--line); padding: 12px 14px 14px; }
   .q.open .detail { display: block; }
   .stmt { white-space: pre-wrap; color: var(--muted); font-size: 14px; margin: 0 0 12px; }
@@ -54,7 +57,7 @@
     <div class="top">
       <div>
         <h1>AI Lab Exam &mdash; C++ Practicals</h1>
-        <div class="sub">Click <b>Copy</b> to copy the full program (code + explanation + viva questions). Click a title to view it.</div>
+        <div class="sub"><b>Copy Code</b> copies the full program (code + explanation + viva questions). <b>Copy Prompt</b> copies the practice prompt with the question. Click a title to view it.</div>
       </div>
     </div>
     <div class="controls">
@@ -82,6 +85,7 @@
     "PSO": t => t.includes("PSO"),
     "ACO": t => t.includes("ACO")
   };
+  const PROMPT = "Analyze the following question and based on the question provide a code in C++. Do not include any modern cpp techniques or libraries in the code and prefer a more traditional approach for writing the code. Ensure the code is fit for a Lab Practical Examination (length wise) and also ensure that it is not too advanced of a code. Do not include any comments in the code itself, and rather prefer attaching any explanations at the end of the code as comments. This is for practice purposes. Make no mistakes.";
   let topic = "All";
   const list = document.getElementById("list");
   const search = document.getElementById("search");
@@ -128,19 +132,23 @@
         '<div class="row">' +
           '<div class="num">Q' + q.id + '</div>' +
           '<div class="title"><strong>' + escapeHtml(q.title) + '</strong><span class="tag">' + q.file.replace("codes/", "") + '</span></div>' +
-          '<button class="copy" type="button">Copy</button>' +
+          '<div class="btns">' +
+            '<button class="copy code" type="button">Copy Code</button>' +
+            '<button class="copy prompt" type="button">Copy Prompt</button>' +
+          '</div>' +
         '</div>' +
         '<div class="detail"><p class="stmt"></p><pre class="code"></pre></div>';
       el.querySelector(".stmt").textContent = q.statement;
-      el.querySelector(".code").textContent = q.code;
+      el.querySelector("pre.code").textContent = q.code;
       el.querySelector(".title").addEventListener("click", () => el.classList.toggle("open"));
-      const btn = el.querySelector("button.copy");
-      btn.addEventListener("click", async () => {
-        const ok = await copyText(q.code);
+      const hook = (btn, label, getText) => btn.addEventListener("click", async () => {
+        const ok = await copyText(getText());
         btn.textContent = ok ? "Copied!" : "Failed";
         btn.classList.toggle("done", ok);
-        setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1500);
+        setTimeout(() => { btn.textContent = label; btn.classList.remove("done"); }, 1500);
       });
+      hook(el.querySelector("button.code"), "Copy Code", () => q.code);
+      hook(el.querySelector("button.prompt"), "Copy Prompt", () => PROMPT + "\n\nQuestion (" + q.title + "):\n" + q.statement);
       list.appendChild(el);
     }
   }

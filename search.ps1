@@ -20,6 +20,16 @@ function Copy-Question($q) {
     Write-Host ""
 }
 
+$Prompt = 'Analyze the following question and based on the question provide a code in C++. Do not include any modern cpp techniques or libraries in the code and prefer a more traditional approach for writing the code. Ensure the code is fit for a Lab Practical Examination (length wise) and also ensure that it is not too advanced of a code. Do not include any comments in the code itself, and rather prefer attaching any explanations at the end of the code as comments. This is for practice purposes. Make no mistakes.'
+
+function Copy-Prompt($q) {
+    $text = $Prompt + "`n`nQuestion (" + $q.title + "):`n" + $q.statement
+    Set-Clipboard -Value $text
+    Write-Host ""
+    Write-Host "  Copied the practice prompt for Q$($q.id) : $($q.title) to clipboard." -ForegroundColor Green
+    Write-Host ""
+}
+
 Write-Host ""
 Write-Host "  AI Lab Exam - C++ code finder ($($questions.Count) questions)" -ForegroundColor Cyan
 Write-Host "  Type keywords from the question (e.g. 'a* ambulance', 'pso traffic', 'csp map'),"
@@ -65,12 +75,14 @@ while ($true) {
         $choice = '1'
     } else {
         Write-Host ""
-        $choice = Read-Host "Enter number to copy (Enter = new search)"
+        $choice = Read-Host "Enter number to copy code, or number + p for the prompt (e.g. 1p)"
     }
 
     $n = 0
-    if ([int]::TryParse($choice, [ref]$n) -and $n -ge 1 -and $n -le $hits.Count) {
-        Copy-Question $hits[$n - 1]
+    $wantPrompt = $choice -match '^\s*\d+\s*[pP]\s*$'
+    $num = $choice -replace '[pP\s]', ''
+    if ([int]::TryParse($num, [ref]$n) -and $n -ge 1 -and $n -le $hits.Count) {
+        if ($wantPrompt) { Copy-Prompt $hits[$n - 1] } else { Copy-Question $hits[$n - 1] }
     } elseif ($choice) {
         Write-Host "  Invalid choice." -ForegroundColor Yellow
     }
