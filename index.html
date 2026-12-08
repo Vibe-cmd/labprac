@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Lab Exam - C++ Practicals</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6677;
+    --line: #e2e5ea; --accent: #2457d6; --accent-soft: #e8eefc; --ok: #1f8a4c;
+    --code-bg: #0f1420; --code-text: #e6e9ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141a; --card: #191d25; --text: #e7eaf0; --muted: #9aa3b2;
+      --line: #2a303b; --accent: #7aa2ff; --accent-soft: #1f2a44; --ok: #4cc38a;
+      --code-bg: #0b0e14; --code-text: #dfe4ec;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 18px 0 12px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 14px; }
+  input[type=search] { flex: 1 1 320px; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+  input[type=search]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
+  .chip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  main { padding: 16px 0 60px; }
+  .count { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .q { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+  .num { flex: 0 0 auto; min-width: 44px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .title { flex: 1; cursor: pointer; }
+  .title strong { font-weight: 600; }
+  .tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  button.copy { flex: 0 0 auto; font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; min-width: 92px; }
+  button.copy.done { background: var(--ok); }
+  button.copy:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .detail { display: none; border-top: 1px solid var(--line); padding: 12px 14px 14px; }
+  .q.open .detail { display: block; }
+  .stmt { white-space: pre-wrap; color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  pre.code { margin: 0; max-height: 460px; overflow: auto; background: var(--code-bg); color: var(--code-text); padding: 14px; border-radius: 8px; font: 12.5px/1.5 Consolas, "Cascadia Mono", monospace; }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>AI Lab Exam &mdash; C++ Practicals</h1>
+        <div class="sub">Click <b>Copy</b> to copy the full program (code + explanation + viva questions). Click a title to view it.</div>
+      </div>
+    </div>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Search keywords, e.g. &quot;a* ambulance&quot;, &quot;pso traffic&quot;, or a number like 23" autofocus>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+</main>
+
+<script src="data.js"></script>
+<script>
+  const topics = ["All", "A*", "BFS", "Best First", "Minimax", "Planning", "CSP", "Genetic", "PSO", "ACO"];
+  const topicMatch = {
+    "A*": t => t.includes("A* Search"),
+    "BFS": t => t.includes("BFS") || t.includes("DFS"),
+    "Best First": t => t.includes("Best First"),
+    "Minimax": t => t.includes("Minimax"),
+    "Planning": t => t.includes("Planning"),
+    "CSP": t => t.includes("CSP") || t.includes("Search Algorithm"),
+    "Genetic": t => t.includes("Genetic"),
+    "PSO": t => t.includes("PSO"),
+    "ACO": t => t.includes("ACO")
+  };
+  let topic = "All";
+  const list = document.getElementById("list");
+  const search = document.getElementById("search");
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+  }
+
+  function render() {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const raw = search.value.trim().toLowerCase().replace(/^q/, "");
+    const exact = QUESTIONS.some(q => q.id.toLowerCase() === raw);
+    const items = QUESTIONS.filter(q => {
+      if (exact) return q.id.toLowerCase() === raw;
+      if (topic !== "All" && !topicMatch[topic](q.title)) return false;
+      if (!words.length) return true;
+      const text = (q.title + " " + q.statement).toLowerCase();
+      return words.every(w => text.includes(w));
+    });
+    document.getElementById("count").textContent = items.length + " of " + QUESTIONS.length + " questions";
+    list.innerHTML = items.length ? "" : '<div class="empty">No question matches your search.</div>';
+    for (const q of items) {
+      const el = document.createElement("div");
+      el.className = "q";
+      el.innerHTML =
+        '<div class="row">' +
+          '<div class="num">Q' + q.id + '</div>' +
+          '<div class="title"><strong>' + escapeHtml(q.title) + '</strong><span class="tag">' + q.file.replace("codes/", "") + '</span></div>' +
+          '<button class="copy" type="button">Copy</button>' +
+        '</div>' +
+        '<div class="detail"><p class="stmt"></p><pre class="code"></pre></div>';
+      el.querySelector(".stmt").textContent = q.statement;
+      el.querySelector(".code").textContent = q.code;
+      el.querySelector(".title").addEventListener("click", () => el.classList.toggle("open"));
+      const btn = el.querySelector("button.copy");
+      btn.addEventListener("click", async () => {
+        const ok = await copyText(q.code);
+        btn.textContent = ok ? "Copied!" : "Failed";
+        btn.classList.toggle("done", ok);
+        setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1500);
+      });
+      list.appendChild(el);
+    }
+  }
+
+  const chips = document.getElementById("chips");
+  for (const t of topics) {
+    const c = document.createElement("button");
+    c.className = "chip" + (t === topic ? " on" : "");
+    c.type = "button";
+    c.textContent = t;
+    c.addEventListener("click", () => {
+      topic = t;
+      chips.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+      render();
+    });
+    chips.appendChild(c);
+  }
+  search.addEventListener("input", render);
+  render();
+</script>
+</body>
+</html>
