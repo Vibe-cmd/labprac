@@ -16,7 +16,10 @@ void addPipe(int u, int v) {
 }
 
 void reset() {
-    for (int i = 0; i < N; i++) { visited[i] = false; parent[i] = -1; }
+    for (int i = 0; i < N; i++) {
+        visited[i] = false;
+        parent[i] = -1;
+    }
 }
 
 void printPath(int dest) {
@@ -24,9 +27,9 @@ void printPath(int dest) {
         cout << "No path : water cannot reach " << name[dest] << "\n";
         return;
     }
-    vector<int> path;
-    for (int v = dest; v != -1; v = parent[v]) path.push_back(v);
-    for (int i = path.size() - 1; i >= 0; i--) {
+    int path[N], len = 0;
+    for (int v = dest; v != -1; v = parent[v]) path[len++] = v;
+    for (int i = len - 1; i >= 0; i--) {
         cout << name[path[i]];
         if (i > 0) cout << " -> ";
     }
@@ -36,11 +39,13 @@ void printPath(int dest) {
 void dfs(int u) {
     visited[u] = true;
     cout << name[u] << " ";
-    for (int v : adj[u])
+    for (int i = 0; i < (int)adj[u].size(); i++) {
+        int v = adj[u][i];
         if (!visited[v]) {
             parent[v] = u;
             dfs(v);
         }
+    }
 }
 
 void bfs(int src) {
@@ -48,14 +53,17 @@ void bfs(int src) {
     q.push(src);
     visited[src] = true;
     while (!q.empty()) {
-        int u = q.front(); q.pop();
+        int u = q.front();
+        q.pop();
         cout << name[u] << " ";
-        for (int v : adj[u])
+        for (int i = 0; i < (int)adj[u].size(); i++) {
+            int v = adj[u][i];
             if (!visited[v]) {
                 visited[v] = true;
                 parent[v] = u;
                 q.push(v);
             }
+        }
     }
 }
 
@@ -80,7 +88,10 @@ int main() {
     cout << "\nUnreachable junctions : ";
     bool any = false;
     for (int i = 0; i < N; i++)
-        if (!visited[i]) { cout << name[i] << " "; any = true; }
+        if (!visited[i]) {
+            cout << name[i] << " ";
+            any = true;
+        }
     if (!any) cout << "None";
     cout << "\n";
     return 0;

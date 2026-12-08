@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <string>
 #include <cmath>
 #include <cstdlib>
@@ -19,6 +18,9 @@ string grid[R] = {
     "#.....#G"
 };
 double tau[R][C];
+int pr[ANTS][MAXSTEP], pc[ANTS][MAXSTEP], len[ANTS];
+bool reached[ANTS];
+int bestR[MAXSTEP], bestC[MAXSTEP], bestLen = 0;
 
 double rnd() { return rand() / (double)RAND_MAX; }
 
@@ -29,15 +31,14 @@ int main() {
         for (int j = 0; j < C; j++) tau[i][j] = 1.0;
     int dr[4] = {-1, 1, 0, 0}, dc[4] = {0, 0, -1, 1};
 
-    vector<pair<int, int>> best;
     for (int it = 1; it <= ITER; it++) {
-        vector<vector<pair<int, int>>> paths;
         for (int k = 0; k < ANTS; k++) {
             bool visited[R][C] = {{false}};
-            vector<pair<int, int>> path = {{0, 0}};
-            visited[0][0] = true;
             int r = 0, c = 0;
-            while (!(r == gr && c == gc) && (int)path.size() < MAXSTEP) {
+            len[k] = 0;
+            pr[k][len[k]] = 0; pc[k][len[k]] = 0; len[k]++;
+            visited[0][0] = true;
+            while (!(r == gr && c == gc) && len[k] < MAXSTEP) {
                 double prob[4], sum = 0;
                 for (int d = 0; d < 4; d++) {
                     int nr = r + dr[d], nc = c + dc[d];
@@ -59,28 +60,33 @@ int main() {
                 }
                 r += dr[pick]; c += dc[pick];
                 visited[r][c] = true;
-                path.push_back({r, c});
+                pr[k][len[k]] = r; pc[k][len[k]] = c; len[k]++;
             }
-            if (r == gr && c == gc) {
-                paths.push_back(path);
-                if (best.empty() || path.size() < best.size()) best = path;
+            reached[k] = (r == gr && c == gc);
+            if (reached[k] && (bestLen == 0 || len[k] < bestLen)) {
+                bestLen = len[k];
+                for (int i = 0; i < len[k]; i++) { bestR[i] = pr[k][i]; bestC[i] = pc[k][i]; }
             }
         }
 
         for (int i = 0; i < R; i++)
             for (int j = 0; j < C; j++) tau[i][j] *= (1 - RHO);
-        for (auto &p : paths)
-            for (auto &cell : p) tau[cell.first][cell.second] += Q / p.size();
+        for (int k = 0; k < ANTS; k++) {
+            if (!reached[k]) continue;
+            for (int i = 0; i < len[k]; i++) tau[pr[k][i]][pc[k][i]] += Q / len[k];
+        }
 
-        if (it % 10 == 0) cout << "Iteration " << it << " : shortest path = " << (best.empty() ? 0 : (int)best.size() - 1) << " moves\n";
+        int moves = 0;
+        if (bestLen > 0) moves = bestLen - 1;
+        if (it % 10 == 0) cout << "Iteration " << it << " : shortest path = " << moves << " moves\n";
     }
 
-    if (best.empty()) {
+    if (bestLen == 0) {
         cout << "No path found\n";
         return 0;
     }
-    for (int i = 1; i + 1 < (int)best.size(); i++) grid[best[i].first][best[i].second] = '*';
-    cout << "\nRobot path (" << best.size() - 1 << " moves) :\n";
+    for (int i = 1; i + 1 < bestLen; i++) grid[bestR[i]][bestC[i]] = '*';
+    cout << "\nRobot path (" << bestLen - 1 << " moves) :\n";
     for (int i = 0; i < R; i++) {
         for (int j = 0; j < C; j++) cout << grid[i][j] << ' ';
         cout << "\n";

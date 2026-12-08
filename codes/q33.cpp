@@ -1,66 +1,69 @@
 #include <iostream>
-#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
 
-const int POP = 20, GEN = 30;
+const int POP = 20, GEN = 30, G = 4;
 double lrList[5] = {0.0001, 0.001, 0.01, 0.1, 0.5};
 int layerList[4] = {1, 2, 3, 4};
 int neuronList[5] = {16, 32, 64, 128, 256};
 int batchList[4] = {16, 32, 64, 128};
-int geneSize[4] = {5, 4, 5, 4};
+int geneSize[G] = {5, 4, 5, 4};
+int pop[POP][G], newPop[POP][G], best[G];
 
-double validationAccuracy(vector<int> &c) {
+double log2Of(double x) { return log(x) / log(2.0); }
+
+double validationAccuracy(int c[]) {
     double lr = lrList[c[0]];
     int layers = layerList[c[1]], neurons = neuronList[c[2]], batch = batchList[c[3]];
     double acc = 95;
     acc -= 6 * pow(log10(lr) + 2.5, 2);
     acc -= 2 * pow(layers - 2.5, 2);
-    acc -= 1.5 * pow(log2(neurons) - 6.5, 2);
-    acc -= 1.0 * pow(log2(batch) - 5, 2);
+    acc -= 1.5 * pow(log2Of(neurons) - 6.5, 2);
+    acc -= 1.0 * pow(log2Of(batch) - 5, 2);
     return acc;
 }
 
-void show(vector<int> &c) {
+void show(int c[]) {
     cout << "lr=" << lrList[c[0]] << ", layers=" << layerList[c[1]] << ", neurons="
          << neuronList[c[2]] << ", batch=" << batchList[c[3]]
          << " -> validation accuracy " << validationAccuracy(c) << "%\n";
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return validationAccuracy(a) > validationAccuracy(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (validationAccuracy(pop[a]) > validationAccuracy(pop[b])) return a;
+    return b;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<int>> pop(POP, vector<int>(4));
-    for (auto &c : pop)
-        for (int i = 0; i < 4; i++) c[i] = rand() % geneSize[i];
+    for (int k = 0; k < POP; k++)
+        for (int i = 0; i < G; i++) pop[k][i] = rand() % geneSize[i];
+    for (int i = 0; i < G; i++) best[i] = pop[0][i];
 
-    vector<int> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (validationAccuracy(c) > validationAccuracy(best)) best = c;
         double avg = 0;
-        for (auto &c : pop) avg += validationAccuracy(c) / POP;
+        for (int k = 0; k < POP; k++) {
+            if (validationAccuracy(pop[k]) > validationAccuracy(best))
+                for (int i = 0; i < G; i++) best[i] = pop[k][i];
+            avg += validationAccuracy(pop[k]) / POP;
+        }
         if (g % 5 == 0 || g == 1)
             cout << "Generation " << g << " : best = " << validationAccuracy(best) << "%, average = " << avg << "%\n";
 
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child(4);
-            for (int i = 0; i < 4; i++) {
-                child[i] = rand() % 2 ? p1[i] : p2[i];
-                if (rand() % 100 < 15) child[i] = rand() % geneSize[i];
+        for (int i = 0; i < G; i++) newPop[0][i] = best[i];
+        for (int k = 1; k < POP; k++) {
+            int p1 = tournament(), p2 = tournament();
+            for (int i = 0; i < G; i++) {
+                if (rand() % 2) newPop[k][i] = pop[p1][i];
+                else newPop[k][i] = pop[p2][i];
+                if (rand() % 100 < 15) newPop[k][i] = rand() % geneSize[i];
             }
-            next.push_back(child);
         }
-        pop = next;
+        for (int k = 0; k < POP; k++)
+            for (int i = 0; i < G; i++) pop[k][i] = newPop[k][i];
     }
 
     cout << "\nBest hyperparameters : ";

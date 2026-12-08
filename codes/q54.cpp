@@ -1,12 +1,11 @@
 #include <iostream>
-#include <vector>
 #include <string>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
 
-const int N = 7, ANTS = 15, ITER = 50;
+const int N = 7, ANTS = 15, ITER = 50, MAXE = N * N;
 const double ALPHA = 1, BETA = 2, RHO = 0.3, Q = 100;
 string name[N] = {"Reservoir", "AreaA", "AreaB", "AreaC", "AreaD", "AreaE", "AreaF"};
 double cost[N][N] = {
@@ -19,6 +18,9 @@ double cost[N][N] = {
     {0, 14, 0, 8, 0, 4, 0}
 };
 double tau[N][N];
+int treeU[ANTS][N - 1], treeV[ANTS][N - 1];
+double tc[ANTS];
+int bestU[N - 1], bestV[N - 1];
 
 double rnd() { return rand() / (double)RAND_MAX; }
 
@@ -26,54 +28,55 @@ int main() {
     srand(time(0));
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++) tau[i][j] = 1.0;
-
-    vector<pair<int, int>> best;
     double bestC = 1e18;
 
     for (int it = 1; it <= ITER; it++) {
-        vector<vector<pair<int, int>>> trees(ANTS);
-        vector<double> tc(ANTS, 0);
         for (int k = 0; k < ANTS; k++) {
             bool inTree[N] = {false};
             inTree[0] = true;
+            tc[k] = 0;
             for (int e = 0; e < N - 1; e++) {
-                vector<pair<int, int>> cand;
-                vector<double> weight;
-                double sum = 0;
+                int candU[MAXE], candV[MAXE], cnt = 0;
+                double weight[MAXE], sum = 0;
                 for (int u = 0; u < N; u++)
                     for (int v = 0; v < N; v++)
                         if (inTree[u] && !inTree[v] && cost[u][v] > 0) {
-                            double wgt = pow(tau[u][v], ALPHA) * pow(1.0 / cost[u][v], BETA);
-                            cand.push_back({u, v});
-                            weight.push_back(wgt);
-                            sum += wgt;
+                            candU[cnt] = u;
+                            candV[cnt] = v;
+                            weight[cnt] = pow(tau[u][v], ALPHA) * pow(1.0 / cost[u][v], BETA);
+                            sum += weight[cnt];
+                            cnt++;
                         }
                 double r = rnd() * sum, acc = 0;
-                int pick = cand.size() - 1;
-                for (int i = 0; i < (int)cand.size(); i++) {
+                int pick = cnt - 1;
+                for (int i = 0; i < cnt; i++) {
                     acc += weight[i];
                     if (acc >= r) { pick = i; break; }
                 }
-                trees[k].push_back(cand[pick]);
-                tc[k] += cost[cand[pick].first][cand[pick].second];
-                inTree[cand[pick].second] = true;
+                treeU[k][e] = candU[pick];
+                treeV[k][e] = candV[pick];
+                tc[k] += cost[candU[pick]][candV[pick]];
+                inTree[candV[pick]] = true;
             }
-            if (tc[k] < bestC) { bestC = tc[k]; best = trees[k]; }
+            if (tc[k] < bestC) {
+                bestC = tc[k];
+                for (int e = 0; e < N - 1; e++) { bestU[e] = treeU[k][e]; bestV[e] = treeV[k][e]; }
+            }
         }
 
         for (int i = 0; i < N; i++)
             for (int j = 0; j < N; j++) tau[i][j] *= (1 - RHO);
         for (int k = 0; k < ANTS; k++)
-            for (auto &e : trees[k]) {
-                tau[e.first][e.second] += Q / tc[k];
-                tau[e.second][e.first] += Q / tc[k];
+            for (int e = 0; e < N - 1; e++) {
+                tau[treeU[k][e]][treeV[k][e]] += Q / tc[k];
+                tau[treeV[k][e]][treeU[k][e]] += Q / tc[k];
             }
         if (it % 10 == 0) cout << "Iteration " << it << " : best network cost = " << bestC << "\n";
     }
 
     cout << "\nOptimised Pipeline Network :\n";
-    for (auto &e : best)
-        cout << "  " << name[e.first] << " -- " << name[e.second] << " (cost " << cost[e.first][e.second] << ")\n";
+    for (int e = 0; e < N - 1; e++)
+        cout << "  " << name[bestU[e]] << " -- " << name[bestV[e]] << " (cost " << cost[bestU[e]][bestV[e]] << ")\n";
     cout << "Total Installation Cost : " << bestC << " lakh\n";
     return 0;
 }

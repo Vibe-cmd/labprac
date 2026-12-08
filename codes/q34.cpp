@@ -1,21 +1,26 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
 
 const int AREA = 20, MAXS = 10, RADIUS = 4, POP = 40, GEN = 200;
 
-struct Sensor { int on, x, y; };
+struct Sensor {
+    int on, x, y;
+};
 
-int coverCount(vector<Sensor> &c, int px, int py) {
+Sensor pop[POP][MAXS], newPop[POP][MAXS], best[MAXS];
+
+int coverCount(Sensor c[], int px, int py) {
     int k = 0;
-    for (Sensor s : c)
-        if (s.on && (s.x - px) * (s.x - px) + (s.y - py) * (s.y - py) <= RADIUS * RADIUS) k++;
+    for (int i = 0; i < MAXS; i++) {
+        int dx = c[i].x - px, dy = c[i].y - py;
+        if (c[i].on && dx * dx + dy * dy <= RADIUS * RADIUS) k++;
+    }
     return k;
 }
 
-double coverage(vector<Sensor> &c) {
+double coverage(Sensor c[]) {
     int covered = 0;
     for (int i = 0; i < AREA; i++)
         for (int j = 0; j < AREA; j++)
@@ -23,59 +28,74 @@ double coverage(vector<Sensor> &c) {
     return 100.0 * covered / (AREA * AREA);
 }
 
-double fitness(vector<Sensor> &c) {
+double fitness(Sensor c[]) {
     int used = 0, overlap = 0;
-    for (Sensor s : c) used += s.on;
+    for (int i = 0; i < MAXS; i++) used += c[i].on;
     for (int i = 0; i < AREA; i++)
         for (int j = 0; j < AREA; j++)
             if (coverCount(c, i, j) > 1) overlap++;
     return coverage(c) - 3 * used - 0.05 * overlap;
 }
 
-Sensor randomSensor() { return {rand() % 2, rand() % AREA, rand() % AREA}; }
+Sensor randomSensor() {
+    Sensor s;
+    s.on = rand() % 2;
+    s.x = rand() % AREA;
+    s.y = rand() % AREA;
+    return s;
+}
 
-vector<Sensor> tournament(vector<vector<Sensor>> &pop) {
-    vector<Sensor> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return fitness(a) > fitness(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (fitness(pop[a]) > fitness(pop[b])) return a;
+    return b;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<Sensor>> pop(POP, vector<Sensor>(MAXS));
-    for (auto &c : pop)
-        for (auto &s : c) s = randomSensor();
+    for (int k = 0; k < POP; k++)
+        for (int i = 0; i < MAXS; i++) pop[k][i] = randomSensor();
+    for (int i = 0; i < MAXS; i++) best[i] = pop[0][i];
 
-    vector<Sensor> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (fitness(c) > fitness(best)) best = c;
-        vector<vector<Sensor>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<Sensor> p1 = tournament(pop), p2 = tournament(pop);
+        for (int k = 0; k < POP; k++)
+            if (fitness(pop[k]) > fitness(best))
+                for (int i = 0; i < MAXS; i++) best[i] = pop[k][i];
+
+        for (int i = 0; i < MAXS; i++) newPop[0][i] = best[i];
+        for (int k = 1; k < POP; k++) {
+            int p1 = tournament(), p2 = tournament();
             int cut = rand() % MAXS;
-            vector<Sensor> child = p1;
-            for (int i = cut; i < MAXS; i++) child[i] = p2[i];
-            for (auto &s : child)
-                if (rand() % 100 < 10) s = randomSensor();
-            next.push_back(child);
+            for (int i = 0; i < MAXS; i++) {
+                if (i < cut) newPop[k][i] = pop[p1][i];
+                else newPop[k][i] = pop[p2][i];
+                if (rand() % 100 < 10) newPop[k][i] = randomSensor();
+            }
         }
-        pop = next;
+        for (int k = 0; k < POP; k++)
+            for (int i = 0; i < MAXS; i++) pop[k][i] = newPop[k][i];
+
         if (g % 40 == 0) cout << "Generation " << g << " : coverage = " << coverage(best) << "%\n";
     }
 
     cout << "\nOptimised sensor positions :\n";
     int used = 0;
-    for (Sensor s : best)
-        if (s.on) { cout << "  (" << s.x << ", " << s.y << ")\n"; used++; }
+    for (int i = 0; i < MAXS; i++)
+        if (best[i].on) {
+            cout << "  (" << best[i].x << ", " << best[i].y << ")\n";
+            used++;
+        }
     cout << "Sensors used : " << used << " of " << MAXS << "\n";
     cout << "Coverage : " << coverage(best) << "%\n\n";
 
     for (int j = AREA - 1; j >= 0; j--) {
         for (int i = 0; i < AREA; i++) {
             bool isS = false;
-            for (Sensor s : best) if (s.on && s.x == i && s.y == j) isS = true;
-            cout << (isS ? 'S' : coverCount(best, i, j) ? '+' : '.');
+            for (int k = 0; k < MAXS; k++)
+                if (best[k].on && best[k].x == i && best[k].y == j) isS = true;
+            if (isS) cout << 'S';
+            else if (coverCount(best, i, j) > 0) cout << '+';
+            else cout << '.';
         }
         cout << "\n";
     }

@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -21,22 +20,27 @@ int main() {
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++) tau[i][j] = 1.0;
 
-    vector<int> best;
+    int best[N], bestLen = 0;
     double bestC = 1e18;
 
     for (int it = 1; it <= ITER; it++) {
-        vector<vector<int>> paths;
-        vector<double> costs;
+        int path[ANTS][N], len[ANTS];
+        double total[ANTS];
+        bool reached[ANTS];
+
         for (int k = 0; k < ANTS; k++) {
-            vector<int> path = {SRC};
             bool visited[N] = {false};
-            visited[SRC] = true;
             int cur = SRC;
-            double total = 0;
+            len[k] = 0;
+            path[k][len[k]++] = SRC;
+            visited[SRC] = true;
+            total[k] = 0;
             while (cur != DST) {
                 double prob[N], sum = 0;
                 for (int j = 0; j < N; j++) {
-                    prob[j] = (cost[cur][j] > 0 && !visited[j]) ? pow(tau[cur][j], ALPHA) * pow(1.0 / cost[cur][j], BETA) : 0;
+                    if (cost[cur][j] > 0 && !visited[j])
+                        prob[j] = pow(tau[cur][j], ALPHA) * pow(1.0 / cost[cur][j], BETA);
+                    else prob[j] = 0;
                     sum += prob[j];
                 }
                 if (sum == 0) break;
@@ -48,34 +52,41 @@ int main() {
                     acc += prob[j];
                     if (acc >= r) break;
                 }
-                total += cost[cur][next];
+                total[k] += cost[cur][next];
                 visited[next] = true;
-                path.push_back(next);
+                path[k][len[k]++] = next;
                 cur = next;
             }
-            if (cur != DST) continue;
-            paths.push_back(path);
-            costs.push_back(total);
-            if (total < bestC) { bestC = total; best = path; }
+            reached[k] = (cur == DST);
+            if (reached[k] && total[k] < bestC) {
+                bestC = total[k];
+                bestLen = len[k];
+                for (int i = 0; i < len[k]; i++) best[i] = path[k][i];
+            }
         }
 
         for (int i = 0; i < N; i++)
             for (int j = 0; j < N; j++) tau[i][j] *= (1 - RHO);
-        for (int k = 0; k < (int)paths.size(); k++)
-            for (int i = 0; i + 1 < (int)paths[k].size(); i++) {
-                int a = paths[k][i], b = paths[k][i + 1];
-                tau[a][b] += Q / costs[k];
-                tau[b][a] += Q / costs[k];
+        for (int k = 0; k < ANTS; k++) {
+            if (!reached[k]) continue;
+            for (int i = 0; i + 1 < len[k]; i++) {
+                int a = path[k][i], b = path[k][i + 1];
+                tau[a][b] += Q / total[k];
+                tau[b][a] += Q / total[k];
             }
+        }
         if (it % 10 == 0) cout << "Iteration " << it << " : best cost = " << bestC << "\n";
     }
 
     cout << "\nOptimised Network Path : ";
-    for (int i = 0; i < (int)best.size(); i++) cout << "R" << best[i] << (i + 1 < (int)best.size() ? " -> " : "\n");
-    cout << "Total Routing Cost : " << bestC << "\n";
+    for (int i = 0; i < bestLen; i++) {
+        cout << "R" << best[i];
+        if (i + 1 < bestLen) cout << " -> ";
+    }
+    cout << "\nTotal Routing Cost : " << bestC << "\n";
 
     cout << "\nPheromone on links of best path : ";
-    for (int i = 0; i + 1 < (int)best.size(); i++) cout << tau[best[i]][best[i + 1]] << " ";
+    for (int i = 0; i + 1 < bestLen; i++) cout << tau[best[i]][best[i + 1]] << " ";
     cout << "\n";
     return 0;
 }

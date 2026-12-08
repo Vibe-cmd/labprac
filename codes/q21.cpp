@@ -1,15 +1,14 @@
 #include <iostream>
 #include <string>
-#include <vector>
 using namespace std;
 
-const int NP = 3, NS = 6;
+const int NP = 3, NS = 6, MAXD = 15;
 string project[NP] = {"AI Chatbot", "Web Portal", "IoT System"};
 string student[NS] = {"Amit", "Bhavna", "Chetan", "Divya", "Esha", "Farhan"};
 string skills[NS] = {"PY ML", "WEB DB", "PY", "ML", "HW C", "WEB C"};
-vector<string> need[NP] = {{"PY", "ML"}, {"WEB", "DB"}, {"HW", "C"}};
+string need[NP][2] = {{"PY", "ML"}, {"WEB", "DB"}, {"HW", "C"}};
 
-vector<pair<int, int>> domain[NP];
+int domA[NP][MAXD], domB[NP][MAXD], domSize[NP];
 int choice[NP];
 bool used[NS];
 
@@ -18,15 +17,15 @@ bool has(int s, string sk) {
 }
 
 bool covers(int p, int a, int b) {
-    for (string sk : need[p])
-        if (!has(a, sk) && !has(b, sk)) return false;
+    for (int k = 0; k < 2; k++)
+        if (!has(a, need[p][k]) && !has(b, need[p][k])) return false;
     return true;
 }
 
 bool solve(int p) {
     if (p == NP) return true;
-    for (int i = 0; i < (int)domain[p].size(); i++) {
-        int a = domain[p][i].first, b = domain[p][i].second;
+    for (int i = 0; i < domSize[p]; i++) {
+        int a = domA[p][i], b = domB[p][i];
         if (!used[a] && !used[b]) {
             used[a] = used[b] = true;
             choice[p] = i;
@@ -39,11 +38,14 @@ bool solve(int p) {
 
 int main() {
     for (int p = 0; p < NP; p++) {
+        domSize[p] = 0;
         cout << project[p] << " eligible groups : ";
         for (int a = 0; a < NS; a++)
             for (int b = a + 1; b < NS; b++)
                 if (covers(p, a, b)) {
-                    domain[p].push_back({a, b});
+                    domA[p][domSize[p]] = a;
+                    domB[p][domSize[p]] = b;
+                    domSize[p]++;
                     cout << "{" << student[a] << "," << student[b] << "} ";
                 }
         cout << "\n";
@@ -56,9 +58,9 @@ int main() {
 
     cout << "\nProject Allocation :\n";
     for (int p = 0; p < NP; p++) {
-        pair<int, int> g = domain[p][choice[p]];
-        cout << "  " << project[p] << " -> " << student[g.first] << " (" << skills[g.first]
-             << "), " << student[g.second] << " (" << skills[g.second] << ")\n";
+        int a = domA[p][choice[p]], b = domB[p][choice[p]];
+        cout << "  " << project[p] << " -> " << student[a] << " (" << skills[a]
+             << "), " << student[b] << " (" << skills[b] << ")\n";
     }
     return 0;
 }

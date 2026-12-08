@@ -1,88 +1,139 @@
 #include <iostream>
-#include <vector>
 #include <string>
-#include <set>
 #include <stack>
 using namespace std;
 
-struct Action {
-    string name;
-    vector<string> pre, add, del;
+const int NA = 5, MAXC = 3;
+string actName[NA] = {"RegisterPatient", "MedicalExamination", "CheckBedAvailability", "AllocateBed", "ConfirmAdmission"};
+string pre[NA][MAXC] = {
+    {"PatientArrived", "", ""},
+    {"Registered", "", ""},
+    {"Registered", "", ""},
+    {"Examined", "BedAvailable", ""},
+    {"Registered", "Examined", "BedAllocated"}
+};
+string addList[NA][MAXC] = {
+    {"Registered", "", ""},
+    {"Examined", "", ""},
+    {"BedAvailable", "", ""},
+    {"BedAllocated", "", ""},
+    {"Admitted", "", ""}
+};
+string delList[NA][MAXC] = {
+    {"", "", ""},
+    {"", "", ""},
+    {"", "", ""},
+    {"BedAvailable", "", ""},
+    {"", "", ""}
 };
 
-vector<Action> actions = {
-    {"RegisterPatient", {"PatientArrived"}, {"Registered"}, {}},
-    {"MedicalExamination", {"Registered"}, {"Examined"}, {}},
-    {"CheckBedAvailability", {"Registered"}, {"BedAvailable"}, {}},
-    {"AllocateBed", {"Examined", "BedAvailable"}, {"BedAllocated"}, {"BedAvailable"}},
-    {"ConfirmAdmission", {"Registered", "Examined", "BedAllocated"}, {"Admitted"}, {}}
-};
+const int NG = 1;
+string goals[NG] = {"Admitted"};
 
-set<string> state = {"PatientArrived"};
-vector<string> goals = {"Admitted"};
+string state[20];
+int stateCount = 0;
+
+bool hasFact(string f) {
+    for (int i = 0; i < stateCount; i++)
+        if (state[i] == f) return true;
+    return false;
+}
+
+void addFact(string f) {
+    if (f != "" && !hasFact(f)) state[stateCount++] = f;
+}
+
+void removeFact(string f) {
+    for (int i = 0; i < stateCount; i++)
+        if (state[i] == f) {
+            state[i] = state[stateCount - 1];
+            stateCount--;
+            return;
+        }
+}
 
 int findAction(string goal) {
-    for (int i = 0; i < (int)actions.size(); i++)
-        for (string a : actions[i].add)
-            if (a == goal) return i;
+    for (int i = 0; i < NA; i++)
+        for (int k = 0; k < MAXC; k++)
+            if (addList[i][k] == goal) return i;
     return -1;
 }
 
+int actionIndex(string name) {
+    for (int i = 0; i < NA; i++)
+        if (actName[i] == name) return i;
+    return -1;
+}
+
+bool ready(int a) {
+    for (int k = 0; k < MAXC; k++)
+        if (pre[a][k] != "" && !hasFact(pre[a][k])) return false;
+    return true;
+}
+
+void pushPreconditions(stack<string> &st, int a) {
+    for (int k = MAXC - 1; k >= 0; k--)
+        if (pre[a][k] != "") st.push(pre[a][k]);
+}
+
 int main() {
+    addFact("PatientArrived");
+
     stack<string> st;
-    vector<string> plan;
+    string plan[20];
+    int planLen = 0;
+
     st.push("ALL_GOALS");
-    for (int i = goals.size() - 1; i >= 0; i--) st.push(goals[i]);
+    for (int i = NG - 1; i >= 0; i--) st.push(goals[i]);
 
     int steps = 0;
-    while (!st.empty() && steps++ < 100) {
+    while (!st.empty() && steps < 100) {
+        steps++;
         string top = st.top();
         st.pop();
 
         if (top == "ALL_GOALS") {
-            for (string g : goals)
-                if (!state.count(g)) { st.push("ALL_GOALS"); st.push(g); }
+            for (int i = 0; i < NG; i++)
+                if (!hasFact(goals[i])) {
+                    st.push("ALL_GOALS");
+                    st.push(goals[i]);
+                }
             continue;
         }
 
         if (top.substr(0, 3) == "DO:") {
-            Action &a = actions[stoi(top.substr(3))];
-            bool ready = true;
-            for (string p : a.pre)
-                if (!state.count(p)) ready = false;
-            if (!ready) {
+            int a = actionIndex(top.substr(3));
+            if (!ready(a)) {
                 st.push(top);
-                for (int k = a.pre.size() - 1; k >= 0; k--)
-                    if (!state.count(a.pre[k])) st.push(a.pre[k]);
+                pushPreconditions(st, a);
                 continue;
             }
-            for (string d : a.del) state.erase(d);
-            for (string ad : a.add) state.insert(ad);
-            plan.push_back(a.name);
-            cout << "  Execute " << a.name << "\n";
+            for (int k = 0; k < MAXC; k++) removeFact(delList[a][k]);
+            for (int k = 0; k < MAXC; k++) addFact(addList[a][k]);
+            plan[planLen++] = actName[a];
+            cout << "  Execute " << actName[a] << "\n";
             continue;
         }
 
-        if (state.count(top)) {
+        if (hasFact(top)) {
             cout << "Goal " << top << " is already true\n";
             continue;
         }
-        int id = findAction(top);
-        if (id == -1) {
+        int a = findAction(top);
+        if (a == -1) {
             cout << "No action achieves " << top << "\n";
             return 0;
         }
-        cout << "Goal " << top << " -> push action " << actions[id].name << " and its preconditions\n";
-        st.push("DO:" + to_string(id));
-        for (int k = actions[id].pre.size() - 1; k >= 0; k--)
-            st.push(actions[id].pre[k]);
+        cout << "Goal " << top << " -> push action " << actName[a] << " and its preconditions\n";
+        st.push("DO:" + actName[a]);
+        pushPreconditions(st, a);
     }
 
     cout << "\nFinal Plan :\n";
-    for (int i = 0; i < (int)plan.size(); i++)
+    for (int i = 0; i < planLen; i++)
         cout << i + 1 << ". " << plan[i] << "\n";
     cout << "\nFinal State : ";
-    for (string s : state) cout << s << " ";
+    for (int i = 0; i < stateCount; i++) cout << state[i] << " ";
     cout << "\n";
     return 0;
 }
@@ -111,9 +162,9 @@ int main() {
 // Q5. Why does AllocateBed delete BedAvailable?
 //     Once allocated, the bed is no longer free.
 // Q6. What data structures are used?
-//     A stack for goals/actions and a set for the current state.
+//     A stack for goals/actions and a string array for the current state.
 // Q7. How is an action identified on the stack?
-//     It is pushed as "DO:<index>" to distinguish it from facts.
+//     It is pushed as "DO:<action name>" to distinguish it from facts.
 // Q8. What is means-ends analysis?
 //     Reducing the difference between current and goal state by choosing relevant actions.
 // Q9. What if a precondition can never be achieved?

@@ -21,7 +21,7 @@ bool valid(vector<int> &st, int c, int v) {
 }
 
 int main() {
-    stack<vector<int>> st;
+    stack< vector<int> > st;
     st.push(vector<int>());
     int expanded = 0;
     vector<int> goal;

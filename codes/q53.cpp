@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <string>
 #include <cmath>
 #include <cstdlib>
@@ -24,23 +23,28 @@ int main() {
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++) tau[i][j] = 1.0;
 
-    vector<int> best;
+    int best[N], bestLen = 0;
     double bestD = 1e18;
 
     for (int it = 1; it <= ITER; it++) {
-        vector<vector<int>> paths;
-        vector<double> lens;
+        int path[ANTS][N], len[ANTS];
+        double total[ANTS];
+        bool reached[ANTS];
+
         for (int k = 0; k < ANTS; k++) {
-            vector<int> path = {SRC};
             bool visited[N] = {false};
-            visited[SRC] = true;
             int cur = SRC;
-            double battery = BATTERY, total = 0;
+            double battery = BATTERY;
+            len[k] = 0;
+            path[k][len[k]++] = SRC;
+            visited[SRC] = true;
+            total[k] = 0;
             while (cur != DST) {
                 double prob[N], sum = 0;
                 for (int j = 0; j < N; j++) {
                     bool ok = dist[cur][j] > 0 && !visited[j] && dist[cur][j] * KWH_PER_KM <= battery;
-                    prob[j] = ok ? pow(tau[cur][j], ALPHA) * pow(1.0 / dist[cur][j], BETA) : 0;
+                    if (ok) prob[j] = pow(tau[cur][j], ALPHA) * pow(1.0 / dist[cur][j], BETA);
+                    else prob[j] = 0;
                     sum += prob[j];
                 }
                 if (sum == 0) break;
@@ -53,38 +57,45 @@ int main() {
                     if (acc >= r) break;
                 }
                 battery -= dist[cur][next] * KWH_PER_KM;
-                total += dist[cur][next];
+                total[k] += dist[cur][next];
                 if (charger[next]) battery = BATTERY;
                 visited[next] = true;
-                path.push_back(next);
+                path[k][len[k]++] = next;
                 cur = next;
             }
-            if (cur != DST) continue;
-            paths.push_back(path);
-            lens.push_back(total);
-            if (total < bestD) { bestD = total; best = path; }
+            reached[k] = (cur == DST);
+            if (reached[k] && total[k] < bestD) {
+                bestD = total[k];
+                bestLen = len[k];
+                for (int i = 0; i < len[k]; i++) best[i] = path[k][i];
+            }
         }
 
         for (int i = 0; i < N; i++)
             for (int j = 0; j < N; j++) tau[i][j] *= (1 - RHO);
-        for (int k = 0; k < (int)paths.size(); k++)
-            for (int i = 0; i + 1 < (int)paths[k].size(); i++) {
-                tau[paths[k][i]][paths[k][i + 1]] += Q / lens[k];
-                tau[paths[k][i + 1]][paths[k][i]] += Q / lens[k];
+        for (int k = 0; k < ANTS; k++) {
+            if (!reached[k]) continue;
+            for (int i = 0; i + 1 < len[k]; i++) {
+                tau[path[k][i]][path[k][i + 1]] += Q / total[k];
+                tau[path[k][i + 1]][path[k][i]] += Q / total[k];
             }
+        }
         if (it % 10 == 0) cout << "Iteration " << it << " : best distance = " << bestD << " km\n";
     }
 
-    if (best.empty()) {
+    if (bestLen == 0) {
         cout << "No feasible route with this battery\n";
         return 0;
     }
     cout << "\nOptimised EV Route :\n";
     double battery = BATTERY;
-    for (int i = 0; i < (int)best.size(); i++) {
+    for (int i = 0; i < bestLen; i++) {
         if (i > 0) battery -= dist[best[i - 1]][best[i]] * KWH_PER_KM;
         cout << "  " << name[best[i]] << " (battery " << battery << " kWh)";
-        if (charger[best[i]]) { battery = BATTERY; cout << " -> charged to " << BATTERY << " kWh"; }
+        if (charger[best[i]]) {
+            battery = BATTERY;
+            cout << " -> charged to " << BATTERY << " kWh";
+        }
         cout << "\n";
     }
     cout << "Total Distance : " << bestD << " km\n";

@@ -1,5 +1,4 @@
 #include <iostream>
-#include <string>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -42,7 +41,8 @@ int main() {
                 int cur = tour[k][step - 1];
                 double prob[N], sum = 0;
                 for (int j = 0; j < N; j++) {
-                    prob[j] = visited[j] ? 0 : pow(tau[cur][j], ALPHA) * pow(1.0 / dist[cur][j], BETA);
+                    if (visited[j]) prob[j] = 0;
+                    else prob[j] = pow(tau[cur][j], ALPHA) * pow(1.0 / dist[cur][j], BETA);
                     sum += prob[j];
                 }
                 double r = rnd() * sum, acc = 0;
@@ -72,12 +72,18 @@ int main() {
                 tau[b][a] += Q / len[k];
             }
 
-        if (it % 10 == 0 || it == 1)
-            cout << "Iter " << it << "\t" << (int)bestL << "\t" << string((int)(bestL / 10), '#') << "\n";
+        if (it % 10 == 0 || it == 1) {
+            cout << "Iter " << it << "\t" << (int)bestL << "\t";
+            for (int b = 0; b < (int)(bestL / 10); b++) cout << '#';
+            cout << "\n";
+        }
     }
 
     cout << "\nShortest Delivery Route : ";
-    for (int i = 0; i < N; i++) cout << (best[i] == 0 ? string("Warehouse") : "C" + to_string(best[i])) << " -> ";
+    for (int i = 0; i < N; i++) {
+        if (best[i] == 0) cout << "Warehouse -> ";
+        else cout << "C" << best[i] << " -> ";
+    }
     cout << "Warehouse\nMinimum Total Distance : " << bestL << "\n";
     return 0;
 }

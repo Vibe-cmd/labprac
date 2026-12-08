@@ -1,6 +1,5 @@
 #include <iostream>
 #include <string>
-#include <vector>
 using namespace std;
 
 const int NC = 5, SLOTS = 4, ROOMS = 3, NV = SLOTS * ROOMS;
@@ -13,18 +12,21 @@ bool clash(int a, int b) {
     return faculty[a] == faculty[b] || group[a] == group[b];
 }
 
-bool backtrack(int c, vector<vector<bool>> domain) {
+bool backtrack(int c, bool domain[NC][NV]) {
     if (c == NC) return true;
     for (int v = 0; v < NV; v++) {
         if (!domain[c][v]) continue;
         value[c] = v;
 
-        vector<vector<bool>> d = domain;
+        bool d[NC][NV];
+        for (int i = 0; i < NC; i++)
+            for (int w = 0; w < NV; w++) d[i][w] = domain[i][w];
+
         bool wipeout = false;
         for (int o = c + 1; o < NC; o++) {
             int left = 0;
             for (int w = 0; w < NV; w++) {
-                bool sameSlot = w / ROOMS == v / ROOMS;
+                bool sameSlot = (w / ROOMS == v / ROOMS);
                 if (w == v || (sameSlot && clash(c, o))) d[o][w] = false;
                 if (d[o][w]) left++;
             }
@@ -41,7 +43,10 @@ int main() {
     cout << "Constraints : no two courses in the same (slot, room);\n";
     cout << "              same faculty or same group -> different slots\n\n";
 
-    vector<vector<bool>> domain(NC, vector<bool>(NV, true));
+    bool domain[NC][NV];
+    for (int i = 0; i < NC; i++)
+        for (int w = 0; w < NV; w++) domain[i][w] = true;
+
     if (!backtrack(0, domain)) {
         cout << "No valid timetable\n";
         return 0;
@@ -64,8 +69,8 @@ int main() {
 // it copies the domains and removes, from every unassigned course, the values
 // that would now violate a constraint. If any future course is left with an
 // empty domain (domain wipe-out), this value is rejected immediately without
-// going deeper. Because domains are passed by value, returning from recursion
-// automatically restores them. The final timetable shows slot and room per course.
+// going deeper. Each call works on its own copy d[][] of the domains, so the
+// caller's domains stay unchanged and backtracking needs no undo step. The final timetable shows slot and room per course.
 //
 // ============================ VIVA QUESTIONS ============================
 // Q1. What are the variables, domains and constraints?
@@ -76,8 +81,8 @@ int main() {
 //     When a variable's domain becomes empty, so the current path cannot succeed.
 // Q4. How is forward checking better than plain backtracking?
 //     It detects failure earlier and explores fewer nodes.
-// Q5. Why are domains passed by value?
-//     Each recursion level gets its own copy, so backtracking restores them automatically.
+// Q5. Why is the domain table copied into d[][] at each level?
+//     Each recursion level prunes its own copy, so backtracking restores domains automatically.
 // Q6. Which constraints are binary here?
 //     All of them: each involves a pair of courses.
 // Q7. What is arc consistency and how does it differ from forward checking?

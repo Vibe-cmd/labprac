@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <string>
 #include <cmath>
 #include <cstdlib>
@@ -22,22 +21,27 @@ int main() {
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++) tau[i][j] = 1.0;
 
-    vector<int> best;
+    int best[N], bestLen = 0;
     double bestT = 1e18;
 
     for (int it = 1; it <= ITER; it++) {
-        vector<vector<int>> paths;
-        vector<double> times;
+        int path[ANTS][N], len[ANTS];
+        double total[ANTS];
+        bool reached[ANTS];
+
         for (int k = 0; k < ANTS; k++) {
-            vector<int> path = {SRC};
             bool visited[N] = {false};
-            visited[SRC] = true;
             int cur = SRC;
-            double total = 0;
+            len[k] = 0;
+            path[k][len[k]++] = SRC;
+            visited[SRC] = true;
+            total[k] = 0;
             while (cur != DST) {
                 double prob[N], sum = 0;
                 for (int j = 0; j < N; j++) {
-                    prob[j] = (tmin[cur][j] > 0 && !visited[j]) ? pow(tau[cur][j], ALPHA) * pow(1.0 / tmin[cur][j], BETA) : 0;
+                    if (tmin[cur][j] > 0 && !visited[j])
+                        prob[j] = pow(tau[cur][j], ALPHA) * pow(1.0 / tmin[cur][j], BETA);
+                    else prob[j] = 0;
                     sum += prob[j];
                 }
                 if (sum == 0) break;
@@ -49,31 +53,38 @@ int main() {
                     acc += prob[j];
                     if (acc >= r) break;
                 }
-                total += tmin[cur][next];
+                total[k] += tmin[cur][next];
                 visited[next] = true;
-                path.push_back(next);
+                path[k][len[k]++] = next;
                 cur = next;
             }
-            if (cur != DST) continue;
-            paths.push_back(path);
-            times.push_back(total);
-            if (total < bestT) { bestT = total; best = path; }
+            reached[k] = (cur == DST);
+            if (reached[k] && total[k] < bestT) {
+                bestT = total[k];
+                bestLen = len[k];
+                for (int i = 0; i < len[k]; i++) best[i] = path[k][i];
+            }
         }
 
         for (int i = 0; i < N; i++)
             for (int j = 0; j < N; j++) tau[i][j] *= (1 - RHO);
-        for (int k = 0; k < (int)paths.size(); k++)
-            for (int i = 0; i + 1 < (int)paths[k].size(); i++) {
-                int a = paths[k][i], b = paths[k][i + 1];
-                tau[a][b] += Q / times[k];
-                tau[b][a] += Q / times[k];
+        for (int k = 0; k < ANTS; k++) {
+            if (!reached[k]) continue;
+            for (int i = 0; i + 1 < len[k]; i++) {
+                int a = path[k][i], b = path[k][i + 1];
+                tau[a][b] += Q / total[k];
+                tau[b][a] += Q / total[k];
             }
+        }
         if (it % 10 == 0) cout << "Iteration " << it << " : best time = " << bestT << " min\n";
     }
 
     cout << "\nOptimised Ambulance Route : ";
-    for (int i = 0; i < (int)best.size(); i++) cout << name[best[i]] << (i + 1 < (int)best.size() ? " -> " : "\n");
-    cout << "Estimated Travelling Time : " << bestT << " minutes\n";
+    for (int i = 0; i < bestLen; i++) {
+        cout << name[best[i]];
+        if (i + 1 < bestLen) cout << " -> ";
+    }
+    cout << "\nEstimated Travelling Time : " << bestT << " minutes\n";
     return 0;
 }
 

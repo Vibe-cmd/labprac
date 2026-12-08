@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
@@ -15,28 +14,29 @@ void link(int u, int v, int c, int d) {
     delay[u][v] = delay[v][u] = d;
 }
 
-vector<int> decode(double pr[]) {
-    vector<int> path = {SRC};
+int decode(double pr[], int path[]) {
     bool used[N] = {false};
+    int n = 0, cur = SRC;
+    path[n++] = SRC;
     used[SRC] = true;
-    int cur = SRC;
     while (cur != DST) {
         int next = -1;
         for (int v = 0; v < N; v++)
             if (cost[cur][v] && !used[v] && (next == -1 || pr[v] > pr[next])) next = v;
-        if (next == -1) return path;
+        if (next == -1) return n;
         used[next] = true;
-        path.push_back(next);
+        path[n++] = next;
         cur = next;
     }
-    return path;
+    return n;
 }
 
 double fitness(double pr[]) {
-    vector<int> p = decode(pr);
-    if (p.back() != DST) return 1e6;
+    int p[N];
+    int n = decode(pr, p);
+    if (p[n - 1] != DST) return 1e6;
     double f = 0;
-    for (int i = 0; i + 1 < (int)p.size(); i++) f += cost[p[i]][p[i + 1]] + 0.5 * delay[p[i]][p[i + 1]];
+    for (int i = 0; i + 1 < n; i++) f += cost[p[i]][p[i + 1]] + 0.5 * delay[p[i]][p[i + 1]];
     return f;
 }
 
@@ -68,13 +68,19 @@ int main() {
         if (t % 20 == 0) cout << "Iteration " << t << " : best fitness = " << gbestF << "\n";
     }
 
-    vector<int> best = decode(gbest);
+    int best[N];
+    int n = decode(gbest, best);
     int c = 0, d = 0;
     cout << "\nBest Routing Path : ";
-    for (int i = 0; i < (int)best.size(); i++) {
-        cout << "R" << best[i] << (i + 1 < (int)best.size() ? " -> " : "\n");
-        if (i + 1 < (int)best.size()) { c += cost[best[i]][best[i + 1]]; d += delay[best[i]][best[i + 1]]; }
+    for (int i = 0; i < n; i++) {
+        cout << "R" << best[i];
+        if (i + 1 < n) {
+            cout << " -> ";
+            c += cost[best[i]][best[i + 1]];
+            d += delay[best[i]][best[i + 1]];
+        }
     }
+    cout << "\n";
     cout << "Transmission cost = " << c << ", Delay = " << d << " ms, Fitness = " << gbestF << "\n";
     return 0;
 }

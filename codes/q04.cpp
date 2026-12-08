@@ -16,19 +16,22 @@ void addEdge(int u, int v) {
     adj[v].push_back(u);
 }
 
+void reset() {
+    for (int i = 0; i < N; i++) {
+        visited[i] = false;
+        parent[i] = -1;
+    }
+    explored = 0;
+}
+
 void printRoute(int dest) {
-    vector<int> path;
-    for (int v = dest; v != -1; v = parent[v]) path.push_back(v);
-    for (int i = path.size() - 1; i >= 0; i--) {
+    int path[N], len = 0;
+    for (int v = dest; v != -1; v = parent[v]) path[len++] = v;
+    for (int i = len - 1; i >= 0; i--) {
         cout << name[path[i]];
         if (i > 0) cout << " -> ";
     }
     cout << "\n";
-}
-
-void reset() {
-    for (int i = 0; i < N; i++) { visited[i] = false; parent[i] = -1; }
-    explored = 0;
 }
 
 void bfs(int src, int dest) {
@@ -36,16 +39,19 @@ void bfs(int src, int dest) {
     q.push(src);
     visited[src] = true;
     while (!q.empty()) {
-        int u = q.front(); q.pop();
+        int u = q.front();
+        q.pop();
         explored++;
         cout << name[u] << " ";
         if (u == dest) return;
-        for (int v : adj[u])
+        for (int i = 0; i < (int)adj[u].size(); i++) {
+            int v = adj[u][i];
             if (!visited[v]) {
                 visited[v] = true;
                 parent[v] = u;
                 q.push(v);
             }
+        }
     }
 }
 
@@ -54,11 +60,13 @@ bool dfs(int u, int dest) {
     explored++;
     cout << name[u] << " ";
     if (u == dest) return true;
-    for (int v : adj[u])
+    for (int i = 0; i < (int)adj[u].size(); i++) {
+        int v = adj[u][i];
         if (!visited[v]) {
             parent[v] = u;
             if (dfs(v, dest)) return true;
         }
+    }
     return false;
 }
 

@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
@@ -7,10 +6,12 @@ using namespace std;
 const int NF = 20, NSAMP = 60, POP = 30, GEN = 40;
 double X[NSAMP][NF];
 int Y[NSAMP];
+int pop[POP][NF], newPop[POP][NF], best[NF];
+double fit[POP];
 
 double rnd() { return rand() / (double)RAND_MAX; }
 
-double accuracy(vector<int> &mask) {
+double accuracy(int mask[]) {
     int correct = 0;
     for (int i = 0; i < NSAMP; i++) {
         double bestD = 1e18;
@@ -27,20 +28,21 @@ double accuracy(vector<int> &mask) {
     return 100.0 * correct / NSAMP;
 }
 
-int countOnes(vector<int> &m) {
+int countOnes(int m[]) {
     int c = 0;
-    for (int b : m) c += b;
+    for (int f = 0; f < NF; f++) c += m[f];
     return c;
 }
 
-double fitness(vector<int> &m) {
+double fitness(int m[]) {
     if (countOnes(m) == 0) return 0;
     return accuracy(m) - 0.5 * countOnes(m);
 }
 
-vector<int> tournament(vector<vector<int>> &pop, vector<double> &fit) {
+int tournament() {
     int a = rand() % POP, b = rand() % POP;
-    return fit[a] > fit[b] ? pop[a] : pop[b];
+    if (fit[a] > fit[b]) return a;
+    return b;
 }
 
 int main() {
@@ -53,38 +55,41 @@ int main() {
     }
     srand(time(0));
 
-    vector<vector<int>> pop(POP, vector<int>(NF));
-    for (auto &m : pop)
-        for (int f = 0; f < NF; f++) m[f] = rand() % 2;
-
-    vector<int> best = pop[0];
+    for (int i = 0; i < POP; i++)
+        for (int f = 0; f < NF; f++) pop[i][f] = rand() % 2;
+    for (int f = 0; f < NF; f++) best[f] = pop[0][f];
     double bestFit = fitness(best);
+
     for (int g = 1; g <= GEN; g++) {
-        vector<double> fit(POP);
         for (int i = 0; i < POP; i++) {
             fit[i] = fitness(pop[i]);
-            if (fit[i] > bestFit) { bestFit = fit[i]; best = pop[i]; }
+            if (fit[i] > bestFit) {
+                bestFit = fit[i];
+                for (int f = 0; f < NF; f++) best[f] = pop[i][f];
+            }
         }
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop, fit), p2 = tournament(pop, fit);
+        for (int f = 0; f < NF; f++) newPop[0][f] = best[f];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
             int cut = rand() % NF;
-            vector<int> child = p1;
-            for (int f = cut; f < NF; f++) child[f] = p2[f];
-            for (int f = 0; f < NF; f++)
-                if (rand() % 100 < 5) child[f] = 1 - child[f];
-            next.push_back(child);
+            for (int f = 0; f < NF; f++) {
+                if (f < cut) newPop[i][f] = pop[p1][f];
+                else newPop[i][f] = pop[p2][f];
+                if (rand() % 100 < 5) newPop[i][f] = 1 - newPop[i][f];
+            }
         }
-        pop = next;
+        for (int i = 0; i < POP; i++)
+            for (int f = 0; f < NF; f++) pop[i][f] = newPop[i][f];
+
         if (g % 10 == 0) cout << "Generation " << g << " : best fitness = " << bestFit << "\n";
     }
 
-    vector<int> all(NF, 1);
+    int all[NF];
+    for (int f = 0; f < NF; f++) all[f] = 1;
     cout << "\nAll 20 features      : accuracy = " << accuracy(all) << "%\n";
     cout << "Selected " << countOnes(best) << " features : accuracy = " << accuracy(best) << "%\n";
     cout << "Chromosome : ";
-    for (int b : best) cout << b;
+    for (int f = 0; f < NF; f++) cout << best[f];
     cout << "\nSelected features : ";
     for (int f = 0; f < NF; f++)
         if (best[f]) cout << "F" << f << " ";

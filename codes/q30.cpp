@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
@@ -11,10 +10,11 @@ double pmax[NG] = {150, 120, 100, 180, 90};
 double a[NG] = {100, 120, 80, 150, 60};
 double b[NG] = {2.0, 1.8, 2.2, 1.6, 2.4};
 double c[NG] = {0.010, 0.012, 0.008, 0.015, 0.009};
+double pop[POP][NG], newPop[POP][NG], best[NG];
 
 double rnd() { return rand() / (double)RAND_MAX; }
 
-void repair(vector<double> &p) {
+void repair(double p[]) {
     for (int it = 0; it < 20; it++) {
         double sum = 0;
         for (int i = 0; i < NG; i++) {
@@ -28,47 +28,49 @@ void repair(vector<double> &p) {
     }
 }
 
-double cost(vector<double> &p) {
+double cost(double p[]) {
     double total = 0, sum = 0;
     for (int i = 0; i < NG; i++) {
         total += a[i] + b[i] * p[i] + c[i] * p[i] * p[i];
         sum += p[i];
     }
     double gap = sum - DEMAND;
-    return total + 1000 * (gap > 0 ? gap : -gap);
+    if (gap < 0) gap = -gap;
+    return total + 1000 * gap;
 }
 
-vector<double> tournament(vector<vector<double>> &pop) {
-    vector<double> &x = pop[rand() % POP], &y = pop[rand() % POP];
-    return cost(x) < cost(y) ? x : y;
+int tournament() {
+    int x = rand() % POP, y = rand() % POP;
+    if (cost(pop[x]) < cost(pop[y])) return x;
+    return y;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<double>> pop(POP, vector<double>(NG));
-    for (auto &p : pop) {
-        for (int i = 0; i < NG; i++) p[i] = pmin[i] + rnd() * (pmax[i] - pmin[i]);
-        repair(p);
+    for (int k = 0; k < POP; k++) {
+        for (int i = 0; i < NG; i++) pop[k][i] = pmin[i] + rnd() * (pmax[i] - pmin[i]);
+        repair(pop[k]);
     }
+    for (int i = 0; i < NG; i++) best[i] = pop[0][i];
 
-    vector<double> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &p : pop)
-            if (cost(p) < cost(best)) best = p;
-        vector<vector<double>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<double> p1 = tournament(pop), p2 = tournament(pop);
-            vector<double> child(NG);
+        for (int k = 0; k < POP; k++)
+            if (cost(pop[k]) < cost(best))
+                for (int i = 0; i < NG; i++) best[i] = pop[k][i];
+
+        for (int i = 0; i < NG; i++) newPop[0][i] = best[i];
+        for (int k = 1; k < POP; k++) {
+            int p1 = tournament(), p2 = tournament();
             double alpha = rnd();
             for (int i = 0; i < NG; i++) {
-                child[i] = alpha * p1[i] + (1 - alpha) * p2[i];
-                if (rnd() < 0.1) child[i] += (rnd() - 0.5) * 20;
+                newPop[k][i] = alpha * pop[p1][i] + (1 - alpha) * pop[p2][i];
+                if (rnd() < 0.1) newPop[k][i] += (rnd() - 0.5) * 20;
             }
-            repair(child);
-            next.push_back(child);
+            repair(newPop[k]);
         }
-        pop = next;
+        for (int k = 0; k < POP; k++)
+            for (int i = 0; i < NG; i++) pop[k][i] = newPop[k][i];
+
         if (g % 40 == 0) cout << "Generation " << g << " : cost = " << cost(best) << "\n";
     }
 

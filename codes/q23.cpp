@@ -1,82 +1,93 @@
 #include <iostream>
-#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
-#include <algorithm>
 using namespace std;
 
-const int N = 11, POP = 60, GEN = 200;
+const int N = 11, G = 10, POP = 60, GEN = 200;
 double px[N] = {50, 20, 80, 10, 60, 90, 30, 70, 40, 15, 85};
 double py[N] = {50, 80, 85, 40, 10, 50, 20, 60, 95, 10, 15};
+int pop[POP][G], newPop[POP][G], best[G];
 
 double dist(int a, int b) {
     return sqrt((px[a] - px[b]) * (px[a] - px[b]) + (py[a] - py[b]) * (py[a] - py[b]));
 }
 
-double routeLength(vector<int> &r) {
-    double d = dist(0, r[0]) + dist(r.back(), 0);
-    for (int i = 0; i + 1 < (int)r.size(); i++) d += dist(r[i], r[i + 1]);
+double routeLength(int r[]) {
+    double d = dist(0, r[0]) + dist(r[G - 1], 0);
+    for (int i = 0; i < G - 1; i++) d += dist(r[i], r[i + 1]);
     return d;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return routeLength(a) < routeLength(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (routeLength(pop[a]) < routeLength(pop[b])) return a;
+    return b;
 }
 
-vector<int> orderCrossover(vector<int> &p1, vector<int> &p2) {
-    int n = p1.size();
-    int l = rand() % n, r = rand() % n;
-    if (l > r) swap(l, r);
-    vector<int> child(n, -1);
+bool contains(int c[], int gene) {
+    for (int i = 0; i < G; i++)
+        if (c[i] == gene) return true;
+    return false;
+}
+
+void orderCrossover(int p1[], int p2[], int child[]) {
+    int l = rand() % G, r = rand() % G;
+    if (l > r) { int t = l; l = r; r = t; }
+    for (int i = 0; i < G; i++) child[i] = -1;
     for (int i = l; i <= r; i++) child[i] = p1[i];
-    int pos = (r + 1) % n;
-    for (int k = 0; k < n; k++) {
-        int gene = p2[(r + 1 + k) % n];
-        if (find(child.begin(), child.end(), gene) == child.end()) {
+    int pos = (r + 1) % G;
+    for (int k = 0; k < G; k++) {
+        int gene = p2[(r + 1 + k) % G];
+        if (!contains(child, gene)) {
             child[pos] = gene;
-            pos = (pos + 1) % n;
+            pos = (pos + 1) % G;
         }
     }
-    return child;
 }
 
-void swapMutation(vector<int> &c) {
-    if (rand() % 100 < 20) swap(c[rand() % c.size()], c[rand() % c.size()]);
+void swapMutation(int c[]) {
+    if (rand() % 100 < 20) {
+        int i = rand() % G, j = rand() % G;
+        int t = c[i]; c[i] = c[j]; c[j] = t;
+    }
 }
 
 int main() {
     srand(time(0));
-    vector<vector<int>> pop(POP);
     for (int i = 0; i < POP; i++) {
-        for (int c = 1; c < N; c++) pop[i].push_back(c);
-        for (int k = N - 2; k > 0; k--) swap(pop[i][k], pop[i][rand() % (k + 1)]);
-    }
-
-    vector<int> best = pop[0];
-    for (int g = 1; g <= GEN; g++) {
-        for (auto &r : pop)
-            if (routeLength(r) < routeLength(best)) best = r;
-
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child = orderCrossover(p1, p2);
-            swapMutation(child);
-            next.push_back(child);
+        for (int k = 0; k < G; k++) pop[i][k] = k + 1;
+        for (int k = G - 1; k > 0; k--) {
+            int j = rand() % (k + 1);
+            int t = pop[i][k]; pop[i][k] = pop[i][j]; pop[i][j] = t;
         }
-        pop = next;
+    }
+    for (int k = 0; k < G; k++) best[k] = pop[0][k];
+
+    for (int g = 1; g <= GEN; g++) {
+        for (int i = 0; i < POP; i++)
+            if (routeLength(pop[i]) < routeLength(best))
+                for (int k = 0; k < G; k++) best[k] = pop[i][k];
+
+        for (int k = 0; k < G; k++) newPop[0][k] = best[k];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
+            orderCrossover(pop[p1], pop[p2], newPop[i]);
+            swapMutation(newPop[i]);
+        }
+        for (int i = 0; i < POP; i++)
+            for (int k = 0; k < G; k++) pop[i][k] = newPop[i][k];
 
         if (g % 20 == 0 || g == 1) {
             double d = routeLength(best);
-            cout << "Gen " << g << "\t" << (int)d << "\t" << string((int)(d / 10), '#') << "\n";
+            cout << "Gen " << g << "\t" << (int)d << "\t";
+            for (int b = 0; b < (int)(d / 10); b++) cout << '#';
+            cout << "\n";
         }
     }
 
     cout << "\nBest Route : Warehouse -> ";
-    for (int c : best) cout << "C" << c << " -> ";
+    for (int k = 0; k < G; k++) cout << "C" << best[k] << " -> ";
     cout << "Warehouse\n";
     cout << "Minimum Distance : " << routeLength(best) << "\n";
     return 0;

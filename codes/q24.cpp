@@ -1,67 +1,78 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
-#include <algorithm>
 using namespace std;
 
 const int N = 8, POP = 40, GEN = 150;
 int skill[N] = {7, 3, 9, 5, 6, 2, 8, 4};
 int req[N] = {5, 9, 2, 7, 4, 8, 3, 6};
+int pop[POP][N], newPop[POP][N], best[N];
 
 int compat(int e, int t) {
     return 10 - abs(skill[e] - req[t]);
 }
 
-int fitness(vector<int> &c) {
+int fitness(int c[]) {
     int s = 0;
     for (int e = 0; e < N; e++) s += compat(e, c[e]);
     return s;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return fitness(a) > fitness(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (fitness(pop[a]) > fitness(pop[b])) return a;
+    return b;
 }
 
-vector<int> orderCrossover(vector<int> &p1, vector<int> &p2) {
+bool contains(int c[], int gene) {
+    for (int i = 0; i < N; i++)
+        if (c[i] == gene) return true;
+    return false;
+}
+
+void orderCrossover(int p1[], int p2[], int child[]) {
     int l = rand() % N, r = rand() % N;
-    if (l > r) swap(l, r);
-    vector<int> child(N, -1);
+    if (l > r) { int t = l; l = r; r = t; }
+    for (int i = 0; i < N; i++) child[i] = -1;
     for (int i = l; i <= r; i++) child[i] = p1[i];
     int pos = (r + 1) % N;
     for (int k = 0; k < N; k++) {
         int gene = p2[(r + 1 + k) % N];
-        if (find(child.begin(), child.end(), gene) == child.end()) {
+        if (!contains(child, gene)) {
             child[pos] = gene;
             pos = (pos + 1) % N;
         }
     }
-    return child;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<int>> pop(POP, vector<int>(N));
-    for (auto &c : pop) {
-        for (int i = 0; i < N; i++) c[i] = i;
-        for (int k = N - 1; k > 0; k--) swap(c[k], c[rand() % (k + 1)]);
-    }
-
-    vector<int> best = pop[0];
-    for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (fitness(c) > fitness(best)) best = c;
-
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child = orderCrossover(p1, p2);
-            if (rand() % 100 < 20) swap(child[rand() % N], child[rand() % N]);
-            next.push_back(child);
+    for (int i = 0; i < POP; i++) {
+        for (int k = 0; k < N; k++) pop[i][k] = k;
+        for (int k = N - 1; k > 0; k--) {
+            int j = rand() % (k + 1);
+            int t = pop[i][k]; pop[i][k] = pop[i][j]; pop[i][j] = t;
         }
-        pop = next;
+    }
+    for (int k = 0; k < N; k++) best[k] = pop[0][k];
+
+    for (int g = 1; g <= GEN; g++) {
+        for (int i = 0; i < POP; i++)
+            if (fitness(pop[i]) > fitness(best))
+                for (int k = 0; k < N; k++) best[k] = pop[i][k];
+
+        for (int k = 0; k < N; k++) newPop[0][k] = best[k];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
+            orderCrossover(pop[p1], pop[p2], newPop[i]);
+            if (rand() % 100 < 20) {
+                int a = rand() % N, b = rand() % N;
+                int t = newPop[i][a]; newPop[i][a] = newPop[i][b]; newPop[i][b] = t;
+            }
+        }
+        for (int i = 0; i < POP; i++)
+            for (int k = 0; k < N; k++) pop[i][k] = newPop[i][k];
+
         if (g % 25 == 0) cout << "Generation " << g << " : best productivity = " << fitness(best) << "\n";
     }
 

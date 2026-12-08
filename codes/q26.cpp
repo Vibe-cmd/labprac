@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -8,19 +7,24 @@ using namespace std;
 const int NV = 10, NC = 30, POP = 60, GEN = 300;
 double cx[NC], cy[NC], need[NC];
 double battery[NV], rate[NV];
+int pop[POP][NC], newPop[POP][NC], best[NC];
 
-double vehicleEnergy(vector<int> &c, int v) {
+double dist(double x1, double y1, double x2, double y2) {
+    return sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
+}
+
+double vehicleEnergy(int c[], int v) {
     double e = 0, x = 50, y = 50;
     for (int i = 0; i < NC; i++)
         if (c[i] == v) {
-            e += rate[v] * hypot(cx[i] - x, cy[i] - y) + need[i];
+            e += rate[v] * dist(cx[i], cy[i], x, y) + need[i];
             x = cx[i]; y = cy[i];
         }
-    if (x != 50 || y != 50) e += rate[v] * hypot(x - 50, y - 50);
+    if (x != 50 || y != 50) e += rate[v] * dist(x, y, 50, 50);
     return e;
 }
 
-double fitness(vector<int> &c) {
+double fitness(int c[]) {
     double total = 0;
     for (int v = 0; v < NV; v++) {
         double e = vehicleEnergy(c, v);
@@ -30,9 +34,10 @@ double fitness(vector<int> &c) {
     return total;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return fitness(a) < fitness(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (fitness(pop[a]) < fitness(pop[b])) return a;
+    return b;
 }
 
 int main() {
@@ -48,26 +53,27 @@ int main() {
     }
     srand(time(0));
 
-    vector<vector<int>> pop(POP, vector<int>(NC));
-    for (auto &c : pop)
-        for (int i = 0; i < NC; i++) c[i] = rand() % NV;
+    for (int i = 0; i < POP; i++)
+        for (int k = 0; k < NC; k++) pop[i][k] = rand() % NV;
+    for (int k = 0; k < NC; k++) best[k] = pop[0][k];
 
-    vector<int> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (fitness(c) < fitness(best)) best = c;
+        for (int i = 0; i < POP; i++)
+            if (fitness(pop[i]) < fitness(best))
+                for (int k = 0; k < NC; k++) best[k] = pop[i][k];
 
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child(NC);
-            for (int i = 0; i < NC; i++) child[i] = rand() % 2 ? p1[i] : p2[i];
-            for (int i = 0; i < NC; i++)
-                if (rand() % 100 < 3) child[i] = rand() % NV;
-            next.push_back(child);
+        for (int k = 0; k < NC; k++) newPop[0][k] = best[k];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
+            for (int k = 0; k < NC; k++) {
+                if (rand() % 2) newPop[i][k] = pop[p1][k];
+                else newPop[i][k] = pop[p2][k];
+                if (rand() % 100 < 3) newPop[i][k] = rand() % NV;
+            }
         }
-        pop = next;
+        for (int i = 0; i < POP; i++)
+            for (int k = 0; k < NC; k++) pop[i][k] = newPop[i][k];
+
         if (g % 50 == 0) cout << "Generation " << g << " : total energy = " << fitness(best) << "\n";
     }
 
@@ -118,8 +124,8 @@ int main() {
 //     No, only the assignment; a second permutation part could optimise order.
 // Q10. How is the energy of one vehicle computed?
 //     rate x total distance travelled + sum of delivery energy needs.
-// Q11. What is hypot(x, y)?
-//     sqrt(x*x + y*y), the Euclidean distance.
+// Q11. What does the dist() function compute?
+//     sqrt(dx*dx + dy*dy), the Euclidean distance between two points.
 // Q12. Why is VRP hard?
 //     It combines assignment and TSP; it is NP-hard.
 // Q13. What is the role of elitism?

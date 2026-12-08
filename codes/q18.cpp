@@ -1,6 +1,5 @@
 #include <iostream>
 #include <string>
-#include <vector>
 using namespace std;
 
 const int NF = 4, NP = 4, NC = 4, MAX_HOURS = 8;
@@ -15,23 +14,23 @@ bool pilotFree[NP] = {true, true, true, true};
 string crew[NC] = {"C1", "C2", "C3", "C4"};
 bool crewFree[NC] = {true, true, false, true};
 
-vector<pair<int, int>> domain[NF];
+int domPilot[NF][NP * NC], domCrew[NF][NP * NC], domSize[NF];
 int choice[NF];
 
 bool overlap(int a, int b) {
     return startT[a] < endT[b] && startT[b] < endT[a];
 }
 
-bool isSafe(int f, pair<int, int> pc) {
+bool isSafe(int f, int p, int c) {
     int pHours = endT[f] - startT[f], cHours = pHours;
     for (int o = 0; o < f; o++) {
-        pair<int, int> x = domain[o][choice[o]];
+        int op = domPilot[o][choice[o]], oc = domCrew[o][choice[o]];
         int len = endT[o] - startT[o];
-        if (x.first == pc.first) {
+        if (op == p) {
             if (overlap(o, f)) return false;
             pHours += len;
         }
-        if (x.second == pc.second) {
+        if (oc == c) {
             if (overlap(o, f)) return false;
             cHours += len;
         }
@@ -41,8 +40,8 @@ bool isSafe(int f, pair<int, int> pc) {
 
 bool solve(int f) {
     if (f == NF) return true;
-    for (int i = 0; i < (int)domain[f].size(); i++) {
-        if (isSafe(f, domain[f][i])) {
+    for (int i = 0; i < domSize[f]; i++) {
+        if (isSafe(f, domPilot[f][i], domCrew[f][i])) {
             choice[f] = i;
             if (solve(f + 1)) return true;
         }
@@ -52,12 +51,16 @@ bool solve(int f) {
 
 int main() {
     for (int f = 0; f < NF; f++) {
+        domSize[f] = 0;
         for (int p = 0; p < NP; p++)
             for (int c = 0; c < NC; c++)
-                if (pilotType[p] == type[f] && pilotFree[p] && crewFree[c])
-                    domain[f].push_back({p, c});
+                if (pilotType[p] == type[f] && pilotFree[p] && crewFree[c]) {
+                    domPilot[f][domSize[f]] = p;
+                    domCrew[f][domSize[f]] = c;
+                    domSize[f]++;
+                }
         cout << flight[f] << " (" << type[f] << ", " << startT[f] << ":00-" << endT[f]
-             << ":00) domain size = " << domain[f].size() << "\n";
+             << ":00) domain size = " << domSize[f] << "\n";
     }
 
     if (!solve(0)) {
@@ -66,10 +69,9 @@ int main() {
     }
 
     cout << "\nCrew Assignment :\n";
-    for (int f = 0; f < NF; f++) {
-        pair<int, int> x = domain[f][choice[f]];
-        cout << "  " << flight[f] << " -> Pilot " << pilot[x.first] << ", Cabin Crew " << crew[x.second] << "\n";
-    }
+    for (int f = 0; f < NF; f++)
+        cout << "  " << flight[f] << " -> Pilot " << pilot[domPilot[f][choice[f]]]
+             << ", Cabin Crew " << crew[domCrew[f][choice[f]]] << "\n";
     return 0;
 }
 
@@ -111,8 +113,8 @@ int main() {
 //     Use branch and bound or optimisation methods over all valid assignments.
 // Q12. What is the time complexity?
 //     O(d^n) with d = domain size and n = number of flights.
-// Q13. Why is pair<int,int> used?
-//     To store pilot index and crew index together as one value.
+// Q13. Why are two arrays domPilot and domCrew used?
+//     Together they store each domain value: entry i is the pilot and crew of option i.
 // Q14. What real constraints are ignored in this model?
 //     Rest periods, base location, multiple crew per flight, etc.
 // Q15. Is this CSP finite?

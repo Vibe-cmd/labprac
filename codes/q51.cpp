@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -9,19 +8,22 @@ const int NJ = 10, NM = 5, ANTS = 15, ITER = 60;
 const double ALPHA = 1, BETA = 1, RHO = 0.3, Q = 20;
 int machineOf[NJ] = {0, 1, 2, 0, 3, 4, 1, 2, 3, 4};
 int procTime[NJ] = {4, 3, 5, 2, 6, 3, 4, 2, 3, 5};
-vector<int> pred[NJ] = {{}, {}, {0}, {1}, {}, {2}, {3, 4}, {}, {5}, {6}};
+int predCount[NJ] = {0, 0, 1, 1, 0, 1, 2, 0, 1, 1};
+int pred[NJ][2] = {{0, 0}, {0, 0}, {0, 0}, {1, 0}, {0, 0}, {2, 0}, {3, 4}, {0, 0}, {5, 0}, {6, 0}};
 double tau[NJ + 1][NJ];
 
 double rnd() { return rand() / (double)RAND_MAX; }
 
-int makespan(vector<int> &seq, int finish[]) {
+int makespan(int seq[], int finish[]) {
     int freeAt[NM] = {0}, ms = 0;
-    for (int j : seq) {
+    for (int s = 0; s < NJ; s++) {
+        int j = seq[s];
         int start = freeAt[machineOf[j]];
-        for (int p : pred[j]) start = max(start, finish[p]);
+        for (int p = 0; p < predCount[j]; p++)
+            if (finish[pred[j][p]] > start) start = finish[pred[j][p]];
         finish[j] = start + procTime[j];
         freeAt[machineOf[j]] = finish[j];
-        ms = max(ms, finish[j]);
+        if (finish[j] > ms) ms = finish[j];
     }
     return ms;
 }
@@ -31,12 +33,10 @@ int main() {
     for (int i = 0; i <= NJ; i++)
         for (int j = 0; j < NJ; j++) tau[i][j] = 1.0;
 
-    vector<int> best;
-    int bestMs = 1e9;
+    int best[NJ], bestMs = 1000000000;
 
     for (int it = 1; it <= ITER; it++) {
-        vector<vector<int>> seqs(ANTS);
-        vector<int> ms(ANTS);
+        int seq[ANTS][NJ], ms[ANTS];
         for (int k = 0; k < ANTS; k++) {
             bool done[NJ] = {false};
             int last = NJ;
@@ -44,8 +44,10 @@ int main() {
                 double prob[NJ], sum = 0;
                 for (int j = 0; j < NJ; j++) {
                     bool ready = !done[j];
-                    for (int p : pred[j]) if (!done[p]) ready = false;
-                    prob[j] = ready ? pow(tau[last][j], ALPHA) * pow(1.0 / procTime[j], BETA) : 0;
+                    for (int p = 0; p < predCount[j]; p++)
+                        if (!done[pred[j][p]]) ready = false;
+                    if (ready) prob[j] = pow(tau[last][j], ALPHA) * pow(1.0 / procTime[j], BETA);
+                    else prob[j] = 0;
                     sum += prob[j];
                 }
                 double r = rnd() * sum, acc = 0;
@@ -56,20 +58,26 @@ int main() {
                     acc += prob[j];
                     if (acc >= r) break;
                 }
-                seqs[k].push_back(next);
+                seq[k][s] = next;
                 done[next] = true;
                 last = next;
             }
             int finish[NJ];
-            ms[k] = makespan(seqs[k], finish);
-            if (ms[k] < bestMs) { bestMs = ms[k]; best = seqs[k]; }
+            ms[k] = makespan(seq[k], finish);
+            if (ms[k] < bestMs) {
+                bestMs = ms[k];
+                for (int s = 0; s < NJ; s++) best[s] = seq[k][s];
+            }
         }
 
         for (int i = 0; i <= NJ; i++)
             for (int j = 0; j < NJ; j++) tau[i][j] *= (1 - RHO);
         for (int k = 0; k < ANTS; k++) {
             int last = NJ;
-            for (int j : seqs[k]) { tau[last][j] += Q / ms[k]; last = j; }
+            for (int s = 0; s < NJ; s++) {
+                tau[last][seq[k][s]] += Q / ms[k];
+                last = seq[k][s];
+            }
         }
         if (it % 10 == 0) cout << "Iteration " << it << " : best makespan = " << bestMs << "\n";
     }
@@ -77,10 +85,12 @@ int main() {
     int finish[NJ];
     makespan(best, finish);
     cout << "\nOptimised Job Sequence : ";
-    for (int j : best) cout << "J" << j + 1 << " ";
+    for (int s = 0; s < NJ; s++) cout << "J" << best[s] + 1 << " ";
     cout << "\n\nJob\tMachine\tStart\tFinish\n";
-    for (int j : best)
+    for (int s = 0; s < NJ; s++) {
+        int j = best[s];
         cout << "J" << j + 1 << "\tM" << machineOf[j] + 1 << "\t" << finish[j] - procTime[j] << "\t" << finish[j] << "\n";
+    }
     cout << "Minimum Production Time : " << bestMs << "\n";
     return 0;
 }

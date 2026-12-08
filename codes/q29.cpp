@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
@@ -7,10 +6,12 @@ using namespace std;
 const int SIGNALS = 4, POP = 40, GEN = 150, GMIN = 10, GMAX = 60, LOST = 4;
 double arrival[SIGNALS] = {0.10, 0.06, 0.15, 0.05};
 double saturation = 0.5;
+int pop[POP][SIGNALS], newPop[POP][SIGNALS], best[SIGNALS];
+int initial[SIGNALS] = {30, 30, 30, 30};
 
-double avgWait(vector<int> &g) {
+double avgWait(int g[]) {
     double C = SIGNALS * LOST;
-    for (int x : g) C += x;
+    for (int i = 0; i < SIGNALS; i++) C += g[i];
     double wait = 0, total = 0, penalty = 0;
     for (int i = 0; i < SIGNALS; i++) {
         double red = C - g[i];
@@ -22,36 +23,37 @@ double avgWait(vector<int> &g) {
     return wait / total + penalty;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return avgWait(a) < avgWait(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (avgWait(pop[a]) < avgWait(pop[b])) return a;
+    return b;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<int>> pop(POP, vector<int>(SIGNALS));
-    for (auto &c : pop)
-        for (int i = 0; i < SIGNALS; i++) c[i] = GMIN + rand() % (GMAX - GMIN + 1);
+    for (int k = 0; k < POP; k++)
+        for (int i = 0; i < SIGNALS; i++) pop[k][i] = GMIN + rand() % (GMAX - GMIN + 1);
+    for (int i = 0; i < SIGNALS; i++) best[i] = pop[0][i];
 
-    vector<int> initial = {30, 30, 30, 30};
-    vector<int> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (avgWait(c) < avgWait(best)) best = c;
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child(SIGNALS);
+        for (int k = 0; k < POP; k++)
+            if (avgWait(pop[k]) < avgWait(best))
+                for (int i = 0; i < SIGNALS; i++) best[i] = pop[k][i];
+
+        for (int i = 0; i < SIGNALS; i++) newPop[0][i] = best[i];
+        for (int k = 1; k < POP; k++) {
+            int p1 = tournament(), p2 = tournament();
             for (int i = 0; i < SIGNALS; i++) {
-                child[i] = (p1[i] + p2[i]) / 2;
-                if (rand() % 100 < 20) child[i] += rand() % 11 - 5;
-                if (child[i] < GMIN) child[i] = GMIN;
-                if (child[i] > GMAX) child[i] = GMAX;
+                int x = (pop[p1][i] + pop[p2][i]) / 2;
+                if (rand() % 100 < 20) x += rand() % 11 - 5;
+                if (x < GMIN) x = GMIN;
+                if (x > GMAX) x = GMAX;
+                newPop[k][i] = x;
             }
-            next.push_back(child);
         }
-        pop = next;
+        for (int k = 0; k < POP; k++)
+            for (int i = 0; i < SIGNALS; i++) pop[k][i] = newPop[k][i];
+
         if (g % 30 == 0) cout << "Generation " << g << " : avg waiting time = " << avgWait(best) << " s\n";
     }
 

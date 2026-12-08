@@ -1,60 +1,71 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
-#include <algorithm>
 using namespace std;
 
 const int N = 10, SRC = 0, DST = 9, POP = 30, GEN = 100;
 int cost[N][N];
+int pop[POP][N], len[POP];
+int newPop[POP][N], newLen[POP];
+int best[N], bestLen;
 
 void link(int u, int v, int c) { cost[u][v] = cost[v][u] = c; }
 
-bool randomPath(int from, vector<int> &path) {
-    int cur = from;
+int position(int p[], int n, int v) {
+    for (int i = 0; i < n; i++)
+        if (p[i] == v) return i;
+    return -1;
+}
+
+bool randomWalk(int p[], int &n) {
+    int cur = p[n - 1];
     while (cur != DST) {
-        vector<int> options;
+        int options[N], cnt = 0;
         for (int v = 0; v < N; v++)
-            if (cost[cur][v] && find(path.begin(), path.end(), v) == path.end())
-                options.push_back(v);
-        if (options.empty()) return false;
-        cur = options[rand() % options.size()];
-        path.push_back(cur);
+            if (cost[cur][v] && position(p, n, v) == -1)
+                options[cnt++] = v;
+        if (cnt == 0) return false;
+        cur = options[rand() % cnt];
+        p[n++] = cur;
     }
     return true;
 }
 
-vector<int> newPath(vector<int> prefix) {
+void newPath(int prefix[], int plen, int out[], int &n) {
     while (true) {
-        vector<int> p = prefix;
-        if (randomPath(p.back(), p)) return p;
+        for (int i = 0; i < plen; i++) out[i] = prefix[i];
+        n = plen;
+        if (randomWalk(out, n)) return;
     }
 }
 
-int fitness(vector<int> &p) {
+int fitness(int p[], int n) {
     int c = 0;
-    for (int i = 0; i + 1 < (int)p.size(); i++) c += cost[p[i]][p[i + 1]];
+    for (int i = 0; i + 1 < n; i++) c += cost[p[i]][p[i + 1]];
     return c;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return fitness(a) < fitness(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (fitness(pop[a], len[a]) < fitness(pop[b], len[b])) return a;
+    return b;
 }
 
-vector<int> crossover(vector<int> &p1, vector<int> &p2) {
-    for (int i = 1; i + 1 < (int)p1.size(); i++)
-        for (int j = 1; j + 1 < (int)p2.size(); j++)
-            if (p1[i] == p2[j] && rand() % 2) {
-                vector<int> child(p1.begin(), p1.begin() + i);
-                for (int k = j; k < (int)p2.size(); k++) {
-                    auto it = find(child.begin(), child.end(), p2[k]);
-                    if (it != child.end()) child.erase(it + 1, child.end());
-                    else child.push_back(p2[k]);
+void crossover(int a, int b, int child[], int &n) {
+    for (int i = 1; i + 1 < len[a]; i++)
+        for (int j = 1; j + 1 < len[b]; j++)
+            if (pop[a][i] == pop[b][j] && rand() % 2) {
+                n = 0;
+                for (int k = 0; k < i; k++) child[n++] = pop[a][k];
+                for (int k = j; k < len[b]; k++) {
+                    int pos = position(child, n, pop[b][k]);
+                    if (pos != -1) n = pos + 1;
+                    else child[n++] = pop[b][k];
                 }
-                return child;
+                return;
             }
-    return p1;
+    n = len[a];
+    for (int k = 0; k < n; k++) child[k] = pop[a][k];
 }
 
 int main() {
@@ -63,31 +74,43 @@ int main() {
     link(3, 5, 2); link(4, 5, 3); link(3, 6, 6); link(5, 7, 4); link(6, 8, 3);
     link(7, 9, 5); link(8, 9, 2); link(4, 7, 7); link(1, 6, 9);
 
-    vector<vector<int>> pop;
-    for (int i = 0; i < POP; i++) pop.push_back(newPath({SRC}));
+    int start[1] = {SRC};
+    for (int i = 0; i < POP; i++) newPath(start, 1, pop[i], len[i]);
+    bestLen = len[0];
+    for (int k = 0; k < bestLen; k++) best[k] = pop[0][k];
 
-    vector<int> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &p : pop)
-            if (fitness(p) < fitness(best)) best = p;
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child = crossover(p1, p2);
-            if (rand() % 100 < 20) {
-                int cut = rand() % (child.size() - 1);
-                child = newPath(vector<int>(child.begin(), child.begin() + cut + 1));
+        for (int i = 0; i < POP; i++)
+            if (fitness(pop[i], len[i]) < fitness(best, bestLen)) {
+                bestLen = len[i];
+                for (int k = 0; k < bestLen; k++) best[k] = pop[i][k];
             }
-            next.push_back(child);
+
+        newLen[0] = bestLen;
+        for (int k = 0; k < bestLen; k++) newPop[0][k] = best[k];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
+            crossover(p1, p2, newPop[i], newLen[i]);
+            if (rand() % 100 < 20) {
+                int cut = rand() % (newLen[i] - 1);
+                int prefix[N];
+                for (int k = 0; k <= cut; k++) prefix[k] = newPop[i][k];
+                newPath(prefix, cut + 1, newPop[i], newLen[i]);
+            }
         }
-        pop = next;
-        if (g % 20 == 0) cout << "Generation " << g << " : best cost = " << fitness(best) << "\n";
+        for (int i = 0; i < POP; i++) {
+            len[i] = newLen[i];
+            for (int k = 0; k < len[i]; k++) pop[i][k] = newPop[i][k];
+        }
+        if (g % 20 == 0) cout << "Generation " << g << " : best cost = " << fitness(best, bestLen) << "\n";
     }
 
     cout << "\nOptimised Route : ";
-    for (int i = 0; i < (int)best.size(); i++) cout << "R" << best[i] << (i + 1 < (int)best.size() ? " -> " : "\n");
-    cout << "Total Routing Cost : " << fitness(best) << "\n";
+    for (int i = 0; i < bestLen; i++) {
+        cout << "R" << best[i];
+        if (i + 1 < bestLen) cout << " -> ";
+    }
+    cout << "\nTotal Routing Cost : " << fitness(best, bestLen) << "\n";
     return 0;
 }
 

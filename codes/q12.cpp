@@ -1,75 +1,83 @@
 #include <iostream>
-#include <vector>
 #include <string>
 using namespace std;
 
-struct Action {
-    string name;
-    vector<string> pre, eff;
+const int N = 7, MAXC = 2;
+string actName[N] = {"Start", "BookVenue", "ConfirmSpeaker", "DistributeInvitations",
+                     "InstallEquipment", "FinalPreparation", "Finish"};
+string pre[N][MAXC] = {
+    {"", ""},
+    {"", ""},
+    {"", ""},
+    {"VenueBooked", "SpeakerConfirmed"},
+    {"VenueBooked", ""},
+    {"InvitationsSent", "EquipmentReady"},
+    {"EventReady", ""}
 };
-
-vector<Action> acts = {
-    {"Start", {}, {}},
-    {"BookVenue", {}, {"VenueBooked"}},
-    {"ConfirmSpeaker", {}, {"SpeakerConfirmed"}},
-    {"DistributeInvitations", {"VenueBooked", "SpeakerConfirmed"}, {"InvitationsSent"}},
-    {"InstallEquipment", {"VenueBooked"}, {"EquipmentReady"}},
-    {"FinalPreparation", {"InvitationsSent", "EquipmentReady"}, {"EventReady"}},
-    {"Finish", {"EventReady"}, {}}
-};
+string eff[N] = {"", "VenueBooked", "SpeakerConfirmed", "InvitationsSent", "EquipmentReady", "EventReady", ""};
 
 int main() {
-    int n = acts.size();
-    bool before[7][7] = {false};
-    bool inPlan[7] = {false};
-    inPlan[0] = inPlan[n - 1] = true;
-    before[0][n - 1] = true;
+    bool before[N][N] = {{false}};
+    bool inPlan[N] = {false};
+    inPlan[0] = inPlan[N - 1] = true;
+    before[0][N - 1] = true;
 
-    vector<pair<int, string>> agenda;
-    for (string p : acts[n - 1].pre) agenda.push_back({n - 1, p});
+    int agendaStep[20];
+    string agendaCond[20];
+    int top = 0;
+    for (int k = 0; k < MAXC; k++)
+        if (pre[N - 1][k] != "") {
+            agendaStep[top] = N - 1;
+            agendaCond[top] = pre[N - 1][k];
+            top++;
+        }
 
     cout << "Causal Links :\n";
-    while (!agenda.empty()) {
-        int consumer = agenda.back().first;
-        string cond = agenda.back().second;
-        agenda.pop_back();
+    while (top > 0) {
+        top--;
+        int consumer = agendaStep[top];
+        string cond = agendaCond[top];
 
-        for (int a = 1; a < n - 1; a++)
-            for (string e : acts[a].eff)
-                if (e == cond) {
-                    cout << "  " << acts[a].name << " --" << cond << "--> " << acts[consumer].name << "\n";
-                    before[a][consumer] = true;
-                    before[0][a] = true;
-                    before[a][n - 1] = true;
-                    if (!inPlan[a]) {
-                        inPlan[a] = true;
-                        for (string p : acts[a].pre) agenda.push_back({a, p});
+        for (int a = 1; a < N - 1; a++) {
+            if (eff[a] != cond) continue;
+            cout << "  " << actName[a] << " --" << cond << "--> " << actName[consumer] << "\n";
+            before[a][consumer] = true;
+            before[0][a] = true;
+            before[a][N - 1] = true;
+            if (!inPlan[a]) {
+                inPlan[a] = true;
+                for (int k = 0; k < MAXC; k++)
+                    if (pre[a][k] != "") {
+                        agendaStep[top] = a;
+                        agendaCond[top] = pre[a][k];
+                        top++;
                     }
-                }
+            }
+        }
     }
 
     cout << "\nOrdering Constraints :\n";
-    for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-            if (before[i][j]) cout << "  " << acts[i].name << " < " << acts[j].name << "\n";
+    for (int i = 0; i < N; i++)
+        for (int j = 0; j < N; j++)
+            if (before[i][j]) cout << "  " << actName[i] << " < " << actName[j] << "\n";
 
     cout << "\nExecution Plan (stages of parallel steps) :\n";
-    bool done[7] = {false};
+    bool done[N] = {false};
     int stage = 1, finished = 0;
-    while (finished < n) {
-        vector<int> ready;
-        for (int j = 0; j < n; j++) {
+    while (finished < N) {
+        int ready[N], count = 0;
+        for (int j = 0; j < N; j++) {
             if (done[j] || !inPlan[j]) continue;
             bool ok = true;
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < N; i++)
                 if (before[i][j] && !done[i]) ok = false;
-            if (ok) ready.push_back(j);
+            if (ok) ready[count++] = j;
         }
-        if (ready.empty()) break;
+        if (count == 0) break;
         cout << "  Stage " << stage++ << " : ";
-        for (int j : ready) {
-            cout << acts[j].name << "  ";
-            done[j] = true;
+        for (int k = 0; k < count; k++) {
+            cout << actName[ready[k]] << "  ";
+            done[ready[k]] = true;
             finished++;
         }
         cout << "\n";

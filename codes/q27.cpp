@@ -1,8 +1,6 @@
 #include <iostream>
-#include <vector>
 #include <cstdlib>
 #include <ctime>
-#include <algorithm>
 using namespace std;
 
 const int NP = 5, NM = 3, POP = 30, GEN = 100;
@@ -14,15 +12,18 @@ int procTime[NP][NM] = {
     {1, 3, 5}
 };
 int machineReady[NM] = {0, 2, 1};
+int pop[POP][NP], newPop[POP][NP], best[NP];
+int startAt[NP][NM];
 
-int makespan(vector<int> &seq, int start[NP][NM]) {
+int makespan(int seq[]) {
     int freeAt[NM];
     for (int m = 0; m < NM; m++) freeAt[m] = machineReady[m];
-    for (int p : seq) {
-        int prevEnd = 0;
+    for (int i = 0; i < NP; i++) {
+        int p = seq[i], prevEnd = 0;
         for (int m = 0; m < NM; m++) {
-            int s = max(prevEnd, freeAt[m]);
-            start[p][m] = s;
+            int s = prevEnd;
+            if (freeAt[m] > s) s = freeAt[m];
+            startAt[p][m] = s;
             prevEnd = s + procTime[p][m];
             freeAt[m] = prevEnd;
         }
@@ -30,65 +31,73 @@ int makespan(vector<int> &seq, int start[NP][NM]) {
     return freeAt[NM - 1];
 }
 
-int fitness(vector<int> &seq) {
-    int st[NP][NM];
-    return makespan(seq, st);
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (makespan(pop[a]) < makespan(pop[b])) return a;
+    return b;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return fitness(a) < fitness(b) ? a : b;
+bool contains(int c[], int gene) {
+    for (int i = 0; i < NP; i++)
+        if (c[i] == gene) return true;
+    return false;
 }
 
-vector<int> orderCrossover(vector<int> &p1, vector<int> &p2) {
+void orderCrossover(int p1[], int p2[], int child[]) {
     int l = rand() % NP, r = rand() % NP;
-    if (l > r) swap(l, r);
-    vector<int> child(NP, -1);
+    if (l > r) { int t = l; l = r; r = t; }
+    for (int i = 0; i < NP; i++) child[i] = -1;
     for (int i = l; i <= r; i++) child[i] = p1[i];
     int pos = (r + 1) % NP;
     for (int k = 0; k < NP; k++) {
         int gene = p2[(r + 1 + k) % NP];
-        if (find(child.begin(), child.end(), gene) == child.end()) {
+        if (!contains(child, gene)) {
             child[pos] = gene;
             pos = (pos + 1) % NP;
         }
     }
-    return child;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<int>> pop(POP, vector<int>(NP));
-    for (auto &c : pop) {
-        for (int i = 0; i < NP; i++) c[i] = i;
-        for (int k = NP - 1; k > 0; k--) swap(c[k], c[rand() % (k + 1)]);
-    }
-
-    vector<int> best = pop[0];
-    for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (fitness(c) < fitness(best)) best = c;
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
-            vector<int> child = orderCrossover(p1, p2);
-            if (rand() % 100 < 20) swap(child[rand() % NP], child[rand() % NP]);
-            next.push_back(child);
+    for (int i = 0; i < POP; i++) {
+        for (int k = 0; k < NP; k++) pop[i][k] = k;
+        for (int k = NP - 1; k > 0; k--) {
+            int j = rand() % (k + 1);
+            int t = pop[i][k]; pop[i][k] = pop[i][j]; pop[i][j] = t;
         }
-        pop = next;
-        if (g % 20 == 0) cout << "Generation " << g << " : makespan = " << fitness(best) << "\n";
+    }
+    for (int k = 0; k < NP; k++) best[k] = pop[0][k];
+
+    for (int g = 1; g <= GEN; g++) {
+        for (int i = 0; i < POP; i++)
+            if (makespan(pop[i]) < makespan(best))
+                for (int k = 0; k < NP; k++) best[k] = pop[i][k];
+
+        for (int k = 0; k < NP; k++) newPop[0][k] = best[k];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
+            orderCrossover(pop[p1], pop[p2], newPop[i]);
+            if (rand() % 100 < 20) {
+                int a = rand() % NP, b = rand() % NP;
+                int t = newPop[i][a]; newPop[i][a] = newPop[i][b]; newPop[i][b] = t;
+            }
+        }
+        for (int i = 0; i < POP; i++)
+            for (int k = 0; k < NP; k++) pop[i][k] = newPop[i][k];
+
+        if (g % 20 == 0) cout << "Generation " << g << " : makespan = " << makespan(best) << "\n";
     }
 
-    int st[NP][NM];
-    int ms = makespan(best, st);
+    int ms = makespan(best);
     cout << "\nBest product sequence : ";
-    for (int p : best) cout << "P" << p + 1 << " ";
+    for (int k = 0; k < NP; k++) cout << "P" << best[k] + 1 << " ";
     cout << "\n\nProduction Schedule :\n";
-    for (int p : best) {
+    for (int k = 0; k < NP; k++) {
+        int p = best[k];
         cout << "  P" << p + 1 << " : ";
         for (int m = 0; m < NM; m++)
-            cout << "M" << m + 1 << "[" << st[p][m] << "-" << st[p][m] + procTime[p][m] << "] ";
+            cout << "M" << m + 1 << "[" << startAt[p][m] << "-" << startAt[p][m] + procTime[p][m] << "] ";
         cout << "\n";
     }
     cout << "Minimum Makespan : " << ms << "\n";

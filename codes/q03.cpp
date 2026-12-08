@@ -15,32 +15,41 @@ void addCorridor(int u, int v) {
     adj[v].push_back(u);
 }
 
+void reset() {
+    for (int i = 0; i < N; i++) {
+        visited[i] = false;
+        parent[i] = -1;
+    }
+}
+
 void printPath(int dest) {
-    vector<int> path;
-    for (int v = dest; v != -1; v = parent[v]) path.push_back(v);
-    for (int i = path.size() - 1; i >= 0; i--) {
+    int path[N], len = 0;
+    for (int v = dest; v != -1; v = parent[v]) path[len++] = v;
+    for (int i = len - 1; i >= 0; i--) {
         cout << name[path[i]];
         if (i > 0) cout << " -> ";
     }
-    cout << "\n  Edges in path : " << path.size() - 1 << "\n";
+    cout << "\n  Edges in path : " << len - 1 << "\n";
 }
 
 void bfs(int src, int dest) {
-    for (int i = 0; i < N; i++) { visited[i] = false; parent[i] = -1; }
     queue<int> q;
     q.push(src);
     visited[src] = true;
     cout << "BFS visit order : ";
     while (!q.empty()) {
-        int u = q.front(); q.pop();
+        int u = q.front();
+        q.pop();
         cout << name[u] << " ";
         if (u == dest) break;
-        for (int v : adj[u])
+        for (int i = 0; i < (int)adj[u].size(); i++) {
+            int v = adj[u][i];
             if (!visited[v]) {
                 visited[v] = true;
                 parent[v] = u;
                 q.push(v);
             }
+        }
     }
     cout << "\nBFS path : ";
     printPath(dest);
@@ -50,11 +59,13 @@ bool dfs(int u, int dest) {
     visited[u] = true;
     cout << name[u] << " ";
     if (u == dest) return true;
-    for (int v : adj[u])
+    for (int i = 0; i < (int)adj[u].size(); i++) {
+        int v = adj[u][i];
         if (!visited[v]) {
             parent[v] = u;
             if (dfs(v, dest)) return true;
         }
+    }
     return false;
 }
 
@@ -66,9 +77,10 @@ int main() {
     int src = 0, dest = 7;
     cout << "Evacuate from " << name[src] << " to " << name[dest] << "\n\n";
 
+    reset();
     bfs(src, dest);
 
-    for (int i = 0; i < N; i++) { visited[i] = false; parent[i] = -1; }
+    reset();
     cout << "\nDFS visit order : ";
     dfs(src, dest);
     cout << "\nDFS path : ";

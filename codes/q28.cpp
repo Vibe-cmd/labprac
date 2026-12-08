@@ -1,5 +1,4 @@
 #include <iostream>
-#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -8,9 +7,11 @@ using namespace std;
 const int NVM = 10, NT = 20, POP = 60, GEN = 300;
 int cpuNeed[NT], memNeed[NT];
 int cpuCap[NVM], memCap[NVM];
+int pop[POP][NT], newPop[POP][NT], best[NT], initial[NT];
 
-double fitness(vector<int> &c, bool show = false) {
-    double cpuU[NVM] = {0}, memU[NVM] = {0};
+double fitness(int c[], bool show) {
+    double cpuU[NVM], memU[NVM];
+    for (int v = 0; v < NVM; v++) { cpuU[v] = 0; memU[v] = 0; }
     for (int t = 0; t < NT; t++) {
         cpuU[c[t]] += cpuNeed[t];
         memU[c[t]] += memNeed[t];
@@ -32,9 +33,10 @@ double fitness(vector<int> &c, bool show = false) {
     return penalty + 10 * sqrt(var) + waste;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return fitness(a) < fitness(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (fitness(pop[a], false) < fitness(pop[b], false)) return a;
+    return b;
 }
 
 int main() {
@@ -43,33 +45,33 @@ int main() {
     for (int v = 0; v < NVM; v++) { cpuCap[v] = 6 + rand() % 4; memCap[v] = 12 + rand() % 8; }
     srand(time(0));
 
-    vector<vector<int>> pop(POP, vector<int>(NT));
-    for (auto &c : pop)
-        for (int t = 0; t < NT; t++) c[t] = rand() % NVM;
+    for (int i = 0; i < POP; i++)
+        for (int t = 0; t < NT; t++) pop[i][t] = rand() % NVM;
 
-    vector<int> initial = pop[0];
-    cout << "BEFORE optimisation (random allocation), fitness = " << fitness(initial) << "\n";
+    for (int t = 0; t < NT; t++) { initial[t] = pop[0][t]; best[t] = pop[0][t]; }
+    cout << "BEFORE optimisation (random allocation), fitness = " << fitness(initial, false) << "\n";
     fitness(initial, true);
 
-    vector<int> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (fitness(c) < fitness(best)) best = c;
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
+        for (int i = 0; i < POP; i++)
+            if (fitness(pop[i], false) < fitness(best, false))
+                for (int t = 0; t < NT; t++) best[t] = pop[i][t];
+
+        for (int t = 0; t < NT; t++) newPop[0][t] = best[t];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
             int cut = rand() % NT;
-            vector<int> child = p1;
-            for (int t = cut; t < NT; t++) child[t] = p2[t];
-            for (int t = 0; t < NT; t++)
-                if (rand() % 100 < 5) child[t] = rand() % NVM;
-            next.push_back(child);
+            for (int t = 0; t < NT; t++) {
+                if (t < cut) newPop[i][t] = pop[p1][t];
+                else newPop[i][t] = pop[p2][t];
+                if (rand() % 100 < 5) newPop[i][t] = rand() % NVM;
+            }
         }
-        pop = next;
+        for (int i = 0; i < POP; i++)
+            for (int t = 0; t < NT; t++) pop[i][t] = newPop[i][t];
     }
 
-    cout << "\nAFTER optimisation, fitness = " << fitness(best) << "\n";
+    cout << "\nAFTER optimisation, fitness = " << fitness(best, false) << "\n";
     fitness(best, true);
     cout << "\nTask allocation : ";
     for (int t = 0; t < NT; t++) cout << "T" << t + 1 << "->VM" << best[t] + 1 << " ";

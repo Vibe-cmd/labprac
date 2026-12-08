@@ -1,53 +1,55 @@
 #include <iostream>
-#include <vector>
 #include <string>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
 
 const int NS = 10, DAYS = 5, PER_DAY = 3, SLOTS = DAYS * PER_DAY;
-const int POP = 50, GEN = 200;
+const int POP = 50, GEN = 200, NCP = 14;
 string sub[NS] = {"AI", "CN", "DBMS", "OS", "ML", "TOC", "SE", "CC", "DS", "IOT"};
-int conflictPairs[14][2] = {{0,4},{0,2},{1,3},{2,3},{4,8},{5,6},{6,7},{7,9},{1,9},{0,8},{3,5},{2,7},{4,6},{8,9}};
+int conflictPairs[NCP][2] = {{0,4},{0,2},{1,3},{2,3},{4,8},{5,6},{6,7},{7,9},{1,9},{0,8},{3,5},{2,7},{4,6},{8,9}};
+int pop[POP][NS], newPop[POP][NS], best[NS];
 
-int penalty(vector<int> &c) {
+int penalty(int c[]) {
     int p = 0;
-    for (auto &cp : conflictPairs) {
-        int a = c[cp[0]], b = c[cp[1]];
+    for (int k = 0; k < NCP; k++) {
+        int a = c[conflictPairs[k][0]], b = c[conflictPairs[k][1]];
         if (a == b) p += 100;
         else if (a / PER_DAY == b / PER_DAY) p += 5;
     }
     return p;
 }
 
-vector<int> tournament(vector<vector<int>> &pop) {
-    vector<int> &a = pop[rand() % POP], &b = pop[rand() % POP];
-    return penalty(a) < penalty(b) ? a : b;
+int tournament() {
+    int a = rand() % POP, b = rand() % POP;
+    if (penalty(pop[a]) < penalty(pop[b])) return a;
+    return b;
 }
 
 int main() {
     srand(time(0));
-    vector<vector<int>> pop(POP, vector<int>(NS));
-    for (auto &c : pop)
-        for (int i = 0; i < NS; i++) c[i] = rand() % SLOTS;
+    for (int i = 0; i < POP; i++)
+        for (int k = 0; k < NS; k++) pop[i][k] = rand() % SLOTS;
+    for (int k = 0; k < NS; k++) best[k] = pop[0][k];
 
-    vector<int> best = pop[0];
     for (int g = 1; g <= GEN; g++) {
-        for (auto &c : pop)
-            if (penalty(c) < penalty(best)) best = c;
+        for (int i = 0; i < POP; i++)
+            if (penalty(pop[i]) < penalty(best))
+                for (int k = 0; k < NS; k++) best[k] = pop[i][k];
 
-        vector<vector<int>> next;
-        next.push_back(best);
-        while ((int)next.size() < POP) {
-            vector<int> p1 = tournament(pop), p2 = tournament(pop);
+        for (int k = 0; k < NS; k++) newPop[0][k] = best[k];
+        for (int i = 1; i < POP; i++) {
+            int p1 = tournament(), p2 = tournament();
             int cut = rand() % NS;
-            vector<int> child = p1;
-            for (int i = cut; i < NS; i++) child[i] = p2[i];
-            for (int i = 0; i < NS; i++)
-                if (rand() % 100 < 10) child[i] = rand() % SLOTS;
-            next.push_back(child);
+            for (int k = 0; k < NS; k++) {
+                if (k < cut) newPop[i][k] = pop[p1][k];
+                else newPop[i][k] = pop[p2][k];
+                if (rand() % 100 < 10) newPop[i][k] = rand() % SLOTS;
+            }
         }
-        pop = next;
+        for (int i = 0; i < POP; i++)
+            for (int k = 0; k < NS; k++) pop[i][k] = newPop[i][k];
+
         if (g % 40 == 0) cout << "Generation " << g << " : penalty = " << penalty(best) << "\n";
     }
 
@@ -64,8 +66,8 @@ int main() {
     }
 
     int clashes = 0;
-    for (auto &cp : conflictPairs)
-        if (best[cp[0]] == best[cp[1]]) clashes++;
+    for (int k = 0; k < NCP; k++)
+        if (best[conflictPairs[k][0]] == best[conflictPairs[k][1]]) clashes++;
     cout << "\nPenalty (fitness) : " << penalty(best) << "\n";
     cout << "Simultaneous conflicts : " << clashes << "\n";
     return 0;
